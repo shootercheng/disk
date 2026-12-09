@@ -34,6 +34,9 @@ func ScanFileByPath(path string) int64 {
 
 	var fileSumSize int64 = 0
 	for _, file := range res {
+		if file.Type()&os.ModeSymlink != 0 {
+			continue
+		}
 		if file.IsDir() {
 			currenDirPath := path + system.FileSeparator + file.Name()
 			dirSize := ScanFileByPath(currenDirPath)
@@ -90,7 +93,9 @@ func DivConversion(inputSize int64, unitSize int64, unitStr string) string {
 	} else {
 		result := float64(inputSize) / float64(unitSize)
 		format := fmt.Sprintf("%.2f", result)
-		format = strings.TrimRight(format, "0") + unitStr
-		return format
+		trimStr := strings.TrimRight(format, "0")
+		// 10. => 10 + GB
+		cutStr, _ := strings.CutSuffix(trimStr, ".")
+		return cutStr + unitStr
 	}
 }

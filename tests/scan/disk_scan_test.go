@@ -31,6 +31,13 @@ func TestScanFileByPath(t *testing.T) {
 		t.Fatalf("Failed to create small file: %v", err)
 	}
 
+	linkFile := filepath.Join(rootDir, "testLink")
+	err := os.Symlink(smallFile, linkFile)
+	if err != nil {
+		t.Fatalf("Failed to create link file: %v", err)
+		return
+	}
+
 	// 创建大文件
 	largeFile := filepath.Join(subDir, "large.dat")
 	// 生成100字节内容
@@ -119,6 +126,11 @@ func TestDivConversion(t *testing.T) {
 			name:        "1.75GB",
 			inputSize:   1024 * 1024 * 1024 * 1.75,
 			expectedRes: "1.75GB",
+		},
+		{
+			name:        "10GB",
+			inputSize:   1024*1024*1024*10 + 1024*1024*1024/500,
+			expectedRes: "10GB",
 		},
 	}
 	for _, tt := range tests {
