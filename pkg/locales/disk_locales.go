@@ -7,7 +7,7 @@ import (
 	"os"
 	"strings"
 
-	"github.com/shootercheng/disk/pkg/constants"
+	"github.com/shootercheng/disk/v3/pkg/constants"
 )
 
 //go:embed *.json

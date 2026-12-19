@@ -9,11 +9,11 @@ import (
 	"syscall"
 	"time"
 
-	"github.com/shootercheng/disk/internal/clean"
-	"github.com/shootercheng/disk/internal/scan"
-	"github.com/shootercheng/disk/pkg/constants"
-	"github.com/shootercheng/disk/pkg/locales"
-	"github.com/shootercheng/disk/pkg/system"
+	"github.com/shootercheng/disk/v3/internal/clean"
+	"github.com/shootercheng/disk/v3/internal/scan"
+	"github.com/shootercheng/disk/v3/pkg/constants"
+	"github.com/shootercheng/disk/v3/pkg/locales"
+	"github.com/shootercheng/disk/v3/pkg/system"
 )
 
 var (
