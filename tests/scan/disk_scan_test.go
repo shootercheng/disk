@@ -5,7 +5,7 @@ import (
 	"path/filepath"
 	"testing"
 
-	"github.com/shootercheng/disk/internal/scan"
+	"github.com/shootercheng/disk/v3/internal/scan"
 )
 
 // TestScanFileByPath 测试扫描功能

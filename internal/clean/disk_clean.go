@@ -6,8 +6,8 @@ import (
 	"os"
 	"strings"
 
-	"github.com/shootercheng/disk/pkg/constants"
-	"github.com/shootercheng/disk/pkg/locales"
+	"github.com/shootercheng/disk/v3/pkg/constants"
+	"github.com/shootercheng/disk/v3/pkg/locales"
 )
 
 type Cleaner struct {
