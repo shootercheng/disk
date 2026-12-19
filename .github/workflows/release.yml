@@ -41,9 +41,9 @@ jobs:
           mkdir -p dist
           go build -trimpath -ldflags="-s -w" -o dist/${{ matrix.binary }} .
 
-      - uses: softprops/action-gh-release@3bb12739c298aeb8a4eeaf626c5b8d85266b0e65
-        with:
-          files: dist/*
-          overwrite_files: true
+      - name: Upload release asset
         env:
+          GH_TOKEN: ${GITHUB_TOKEN}
           GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+        run: |
+          gh release upload "${{ github.event.release.tag_name }}" dist/* --clobber --repo "${{ github.repository }}"
