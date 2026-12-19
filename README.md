@@ -93,7 +93,7 @@ Check the cleanup results, view scan.txt content as follows, successfully delete
 
 ## Install Using go install
 ```bash
-go install github.com/shootercheng/disk@latest
+go install github.com/shootercheng/disk/v3@latest
 ```
 1. Check if installation is successful, execute disk command
 ```bash
