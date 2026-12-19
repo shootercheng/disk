@@ -1,9 +1,12 @@
 package main
 
 import (
+	"context"
 	"flag"
 	"fmt"
 	"os"
+	"os/signal"
+	"syscall"
 	"time"
 
 	"github.com/shootercheng/disk/internal/clean"
@@ -103,10 +106,13 @@ func scanFile() {
 func cleanFile() {
 	if outputPath == "" {
 		fmt.Println(locales.GetMsg(constants.MAIN_OUTPUT_FILE_PARAM_EMPTY_KEY))
-		os.Exit(0)
+		os.Exit(1)
 	}
 	fmt.Printf(locales.GetMsg(constants.MAIN_START_CLEAN_KEY), outputPath)
-	clean.CleanFile(outputPath)
+	ctx, stop := signal.NotifyContext(context.Background(), syscall.SIGINT, syscall.SIGTERM)
+	defer stop()
+	cl := clean.NewCleaner(outputPath, ctx)
+	cl.CleanFile()
 }
 
 func main() {
@@ -116,7 +122,7 @@ func main() {
 	if len(os.Args) <= 1 {
 		fmt.Fprintln(os.Stderr, locales.GetMsg(constants.MAIN_ENTER_PARAMS_KEY))
 		flag.PrintDefaults()
-		os.Exit(0)
+		os.Exit(1)
 	}
 
 	switch methodType {

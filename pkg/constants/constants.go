@@ -15,6 +15,9 @@ const (
 	CLEAN_DELETE_FAIL_KEY              = "clean_delete_fail"
 	CLEAN_DELETE_SUCCESS_KEY           = "clean_delete_success"
 	CLEAN_UNKNOWN_COMMAND_KEY          = "clean_unknown_command"
+	CLEAN_BREAK_EXIT_KEY               = "clean_break_exit"
+	CLEAN_DIR_NOT_EMPTY_KEY            = "clean_dir_not_empty"
+	CLEAN_FILE_NOT_EXISTS_KEY          = "clean_file_not_exists"
 	MAIN_ROOT_PATH_EMPTY_KEY           = "main_root_path_empty"
 	MAIN_OUTPUT_FILE_EMPTY_KEY         = "main_output_file_empty"
 	MAIN_INPUT_PATH_ERROR_KEY          = "main_input_path_error"
@@ -33,6 +36,8 @@ const (
 	FILE        = "File"
 	FILE_DIR    = "Folder"
 	DELETE_FLAG = "{deleted}"
+
+	DELETE_OK = "ok"
 
 	// unit
 	KB_CAP = 1024
