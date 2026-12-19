@@ -2,45 +2,48 @@ name: Build and publish Go binaries
 
 on:
   release:
-    types: [created]
+    types: [published]
 
 jobs:
   build-and-publish:
     runs-on: ubuntu-latest
     permissions:
       contents: write
-      packages: write
-      # 如果上传 release assets，确保有 write 权限（GITHUB_TOKEN 默认足够）
     strategy:
+      fail-fast: false
       matrix:
-        os: [linux, windows]
-        go-version: [1.25.5]    # 根据需要调整
+        include:
+          - goos: linux
+            goarch: amd64
+            binary: disk
+          - goos: windows
+            goarch: amd64
+            binary: disk.exe
+          - goos: darwin
+            goarch: amd64
+            binary: disk-darwin-amd64
+          - goos: darwin
+            goarch: arm64
+            binary: disk-darwin-arm64
     steps:
-      - name: Checkout
-        uses: actions/checkout@v5
-
-      - name: Setup Go
-        uses: actions/setup-go@v4
+      - uses: actions/checkout@v4
+      - uses: actions/setup-go@v5
         with:
-          go-version: ${{ matrix.go-version }}
+          go-version: '1.25.5'
+          cache: true
 
       - name: Build
         env:
-          GOOS: ${{ matrix.os == 'windows' && 'windows' || 'linux' }}
-          GOARCH: amd64
+          GOOS: ${{ matrix.goos }}
+          GOARCH: ${{ matrix.goarch }}
+          CGO_ENABLED: "0"
         run: |
           mkdir -p dist
-          if [ "${{ matrix.os }}" = "windows" ]; then
-            GOOS=windows GOARCH=amd64 go build -o dist/disk.exe
-          else
-            GOOS=linux GOARCH=amd64 go build -o dist/disk
-          fi
+          go build -trimpath -ldflags="-s -w" -o dist/${{ matrix.binary }} .
 
-      - name: Upload Release Asset
-        # 这里用社区 action 或 GitHub API 上传到当前 release
-        # 推荐在 release workflow 中使用可将文件附加到触发 release 的 action
-        uses: softprops/action-gh-release@v1
+      - uses: softprops/action-gh-release@v2
         with:
           files: dist/*
+          overwrite_files: true
         env:
           GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
