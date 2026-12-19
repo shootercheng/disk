@@ -91,7 +91,7 @@ E:\code\go\toolset\disk>go run main.go -m=clean
 
 ## go install 安装
 ```bash
-go install github.com/shootercheng/disk@latest
+go install github.com/shootercheng/disk/v3@latest
 ```
 1. 检查是否安装成功，执行disk命令
 ```bash
