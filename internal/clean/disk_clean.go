@@ -7,6 +7,7 @@ import (
 	"os"
 	"strings"
 
+	"github.com/shootercheng/disk/v3/internal/advisor"
 	"github.com/shootercheng/disk/v3/pkg/constants"
 	"github.com/shootercheng/disk/v3/pkg/locales"
 )
@@ -15,6 +16,7 @@ type Cleaner struct {
 	scanOutputPath string
 	ctx            context.Context
 	inputCh        chan string
+	adviceMap      map[string]advisor.Advice
 }
 
 func NewCleaner(scanOutputPath string, ctx context.Context) *Cleaner {
@@ -23,6 +25,10 @@ func NewCleaner(scanOutputPath string, ctx context.Context) *Cleaner {
 		ctx:            ctx,
 		inputCh:        make(chan string),
 	}
+}
+
+func (c *Cleaner) SetAdviceMap(adviceMap map[string]advisor.Advice) {
+	c.adviceMap = adviceMap
 }
 
 func (c *Cleaner) CleanFile() {
@@ -88,6 +94,9 @@ func (c *Cleaner) deleteFIleOrDir(lines []string, indexMap map[int]string, delTy
 			continue
 		}
 		filePath := content[:lastIndex]
+		if adv, ok := c.adviceMap[filePath]; ok {
+			fmt.Printf(locales.GetMsg(constants.CLEAN_AI_ADVICE_KEY), adv.Action, adv.Risk, adv.Reason)
+		}
 		fmt.Printf(locales.GetMsg(constants.CLEAN_CONFIRM_DELETE_KEY), delType, filePath)
 		select {
 		case <-c.ctx.Done():
