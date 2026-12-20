@@ -44,8 +44,12 @@ func (c *Cleaner) CleanFile() {
 			c.inputCh <- strings.TrimRight(line, "\r\n")
 		}
 	}()
-	c.deleteFIleOrDir(dataLines, indexMap, constants.FILE)
-	c.deleteFIleOrDir(dataLines, indexMap, constants.FILE_DIR)
+	if !c.deleteFIleOrDir(dataLines, indexMap, constants.FILE) {
+		return
+	}
+	if !c.deleteFIleOrDir(dataLines, indexMap, constants.FILE_DIR) {
+		return
+	}
 	c.writeDelResult(dataLines, indexMap)
 }
 
@@ -64,7 +68,7 @@ func (c *Cleaner) writeDelResult(dataLines []string, indexMap map[int]string) {
 
 }
 
-func (c *Cleaner) deleteFIleOrDir(lines []string, indexMap map[int]string, delType string) {
+func (c *Cleaner) deleteFIleOrDir(lines []string, indexMap map[int]string, delType string) bool {
 	lis := len(lines)
 	for index := 0; index < lis; index++ {
 		line := lines[index]
@@ -89,8 +93,7 @@ func (c *Cleaner) deleteFIleOrDir(lines []string, indexMap map[int]string, delTy
 		case <-c.ctx.Done():
 			fmt.Println(locales.GetMsg(constants.CLEAN_BREAK_EXIT_KEY))
 			c.writeDelResult(lines, indexMap)
-			os.Exit(1)
-			return
+			return false
 		case userInput := <-c.inputCh:
 			userInput = strings.ToUpper(strings.Trim(userInput, " "))
 			switch userInput {
@@ -124,11 +127,12 @@ func (c *Cleaner) deleteFIleOrDir(lines []string, indexMap map[int]string, delTy
 			case "N":
 			case "Q":
 				c.writeDelResult(lines, indexMap)
-				os.Exit(0)
+				return false
 			default:
 				fmt.Println(locales.GetMsg(constants.CLEAN_UNKNOWN_COMMAND_KEY))
 				index--
 			}
 		}
 	}
+	return true
 }
