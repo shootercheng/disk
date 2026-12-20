@@ -11,21 +11,34 @@ import (
 	"github.com/shootercheng/disk/v3/pkg/system"
 )
 
-var (
-	Threshold_Byte int64 = constants.GB_CAP
-	Output_File    *os.File
-)
+type Scanner struct {
+	thresholdByte int64
+	outPutFile    *os.File
+	collect       bool
+	entries       []*ScanEntry
+}
 
-func ScanInputPath(path string) {
-	size := ScanFileByPath(path)
-	if size >= Threshold_Byte {
-		content := fmt.Sprintf("[%s]:%s,%s\n", constants.FILE_DIR, path, ConvertUnit(size))
-		fmt.Print(content)
-		WriteThresholdPathInfo(content)
+func NewScanner(thresholdByte int64, outPutFile *os.File) *Scanner {
+	return &Scanner{
+		thresholdByte: thresholdByte,
+		outPutFile:    outPutFile,
 	}
 }
 
-func ScanFileByPath(path string) int64 {
+func (s *Scanner) ScanInputPath(path string) int64 {
+	size := s.ScanFileByPath(path)
+	if size >= s.thresholdByte {
+		entry := &ScanEntry{
+			Type:      constants.FILE_DIR,
+			Path:      path,
+			SizeBytes: size,
+		}
+		s.recordOverThresHoldFile(entry)
+	}
+	return size
+}
+
+func (s *Scanner) ScanFileByPath(path string) int64 {
 	res, err := os.ReadDir(path)
 	if err != nil {
 		fmt.Printf(locales.GetMsg(constants.SCAN_READ_FOLDER_FAIL_KEY), path, err.Error())
@@ -39,11 +52,14 @@ func ScanFileByPath(path string) int64 {
 		}
 		if file.IsDir() {
 			currenDirPath := path + system.FileSeparator + file.Name()
-			dirSize := ScanFileByPath(currenDirPath)
-			if dirSize >= Threshold_Byte {
-				content := fmt.Sprintf("[%s]:%s,%s\n", constants.FILE_DIR, currenDirPath, ConvertUnit(dirSize))
-				fmt.Print(content)
-				WriteThresholdPathInfo(content)
+			dirSize := s.ScanFileByPath(currenDirPath)
+			if dirSize >= s.thresholdByte {
+				entry := &ScanEntry{
+					Type:      constants.FILE_DIR,
+					Path:      path,
+					SizeBytes: dirSize,
+				}
+				s.recordOverThresHoldFile(entry)
 			}
 			fileSumSize += dirSize
 			continue
@@ -55,22 +71,35 @@ func ScanFileByPath(path string) int64 {
 		} else {
 			fileSize := fileInfo.Size()
 			fileSumSize += fileSize
-			if fileSize >= Threshold_Byte {
-				content := fmt.Sprintf("[%s]:%s,%s\n", constants.FILE, filePath, ConvertUnit(fileSize))
-				fmt.Print(content)
-				WriteThresholdPathInfo(content)
+			if fileSize >= s.thresholdByte {
+				entry := &ScanEntry{
+					Type:      constants.FILE_DIR,
+					Path:      path,
+					SizeBytes: fileSize,
+				}
+				s.recordOverThresHoldFile(entry)
 			}
 		}
 	}
 	return fileSumSize
 }
 
-func WriteThresholdPathInfo(content string) {
-	if Output_File != nil {
-		_, err := Output_File.WriteString(content)
+func (s *Scanner) writeThresholdPathInfo(content string) {
+	if s.outPutFile != nil {
+		_, err := s.outPutFile.WriteString(content)
 		if err != nil {
 			fmt.Printf(locales.GetMsg(constants.SCAN_WRITE_PATH_FAIL_KEY), content)
 		}
+	}
+}
+
+func (s *Scanner) recordOverThresHoldFile(scanEntry *ScanEntry) {
+	humanSize := ConvertUnit(scanEntry.SizeBytes)
+	content := fmt.Sprintf("[%s]:%s,%s\n", scanEntry.Type, scanEntry.Path, humanSize)
+	fmt.Print(content)
+	s.writeThresholdPathInfo(content)
+	if s.collect {
+		s.entries = append(s.entries, scanEntry)
 	}
 }
 
@@ -98,4 +127,18 @@ func DivConversion(inputSize int64, unitSize int64, unitStr string) string {
 		cutStr, _ := strings.CutSuffix(trimStr, ".")
 		return cutStr + unitStr
 	}
+}
+
+type ScanEntry struct {
+	Type      string `json:"type"`
+	Path      string `json:"path"`
+	SizeBytes int64  `json:"size_bytes"`
+	SizeHuman string `json:"size_human"`
+}
+
+func ScanEntries(rootPath string, thresholdByte int64, workers int) ([]*ScanEntry, int64) {
+	s := NewScanner(thresholdByte, nil)
+	s.collect = true
+	total := s.ScanInputPath(rootPath)
+	return s.entries, total
 }

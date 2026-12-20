@@ -69,11 +69,14 @@ func TestScanFileByPath(t *testing.T) {
 			fileSize:  0,
 		},
 	}
+
+	sc := scan.NewScanner(0, nil)
+
 	// 4. 执行测试用例
 	for _, tt := range tests {
 		t.Run(tt.name, func(t *testing.T) {
 			t.Logf("Running test for path: %s with threshold: %d", tt.path, tt.threshold)
-			size := scan.ScanFileByPath(tt.path)
+			size := sc.ScanFileByPath(tt.path)
 			if size != tt.fileSize {
 				t.Fatal("scan file size error")
 			}

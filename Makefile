@@ -1,8 +1,10 @@
 .PHONY: build run test clean
 
-build: clean
+build: build-disk
+
+build-disk: clean
 	@mkdir bin
-	go build -o bin/go-disk .
+	go build -o bin/go-disk ./cmd/disk
 
 run:
 	go run .
