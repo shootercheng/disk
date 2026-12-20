@@ -52,8 +52,8 @@ const (
 	ResponseEg = `
 		[
 			{"path":"/tmp/app.cache","action":"delete","risk":"low","reason":"cache"},
-			{"path":"/backup/","action":"review","risk":"medium","reason":"cache"},
-			{"path":"/etc/","action":"keep","risk":"high","reason":"cache"},
+			{"path":"/backup/","action":"review","risk":"medium","reason":"backup"},
+			{"path":"/etc/","action":"keep","risk":"high","reason":"system path"},
 		]
 	`
 )
