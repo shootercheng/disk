@@ -17,6 +17,7 @@ type Cleaner struct {
 	ctx            context.Context
 	inputCh        chan string
 	adviceMap      map[string]advisor.Advice
+	autoExecute    bool
 }
 
 func NewCleaner(scanOutputPath string, ctx context.Context) *Cleaner {
@@ -31,6 +32,10 @@ func (c *Cleaner) SetAdviceMap(adviceMap map[string]advisor.Advice) {
 	c.adviceMap = adviceMap
 }
 
+func (c *Cleaner) SetAutoExecute(autoExecute bool) {
+	c.autoExecute = autoExecute
+}
+
 func (c *Cleaner) CleanFile() {
 	fileBytes, err := os.ReadFile(c.scanOutputPath)
 	if err != nil {
@@ -41,11 +46,15 @@ func (c *Cleaner) CleanFile() {
 	dataLines := strings.Split(fileContent, "\n")
 	indexMap := make(map[int]string)
 	go func() {
+		defer close(c.inputCh)
 		reader := bufio.NewReader(os.Stdin)
 		for {
 			line, err := reader.ReadString('\n')
 			if err != nil {
 				fmt.Printf(locales.GetMsg(constants.CLEAN_INPUT_ILLEGAL_KEY), err.Error())
+				if c.autoExecute {
+					return
+				}
 			}
 			c.inputCh <- strings.TrimRight(line, "\r\n")
 		}
@@ -103,7 +112,12 @@ func (c *Cleaner) deleteFIleOrDir(lines []string, indexMap map[int]string, delTy
 			fmt.Println(locales.GetMsg(constants.CLEAN_BREAK_EXIT_KEY))
 			c.writeDelResult(lines, indexMap)
 			return false
-		case userInput := <-c.inputCh:
+		case userInput, ok := <-c.inputCh:
+			// input chan closed
+			if !ok {
+				c.writeDelResult(lines, indexMap)
+				return false
+			}
 			userInput = strings.ToUpper(strings.Trim(userInput, " "))
 			switch userInput {
 			case "Y":
