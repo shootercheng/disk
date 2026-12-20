@@ -16,18 +16,28 @@ User guide for running `github.com/shootercheng/disk/v3` safely across its three
 
 ## Installation
 
-Install with Go (`1.25.5` required):
+### Option 1: Download Prebuilt Binary (No Go Required)
+
+Download the executable for your platform from the [GitHub Releases](https://github.com/shootercheng/disk/releases) page:
+
+- **Windows (amd64)**: download `disk.exe` and run it from a terminal.
+- **Linux (amd64)**: download `disk`, grant execute permission, and run it:
+
+```bash
+chmod +x ./disk
+./disk -h
+```
+
+### Option 2: Install via Go (Optional)
+
+If Go `1.25.5` is installed:
 
 ```bash
 go install github.com/shootercheng/disk/v3@latest
 disk -h
 ```
 
-Or run from a local checkout:
-
-```bash
-go run . -h
-```
+Or run from a local source checkout with `go run . -h`.
 
 ## Three-Stage Workflow
 

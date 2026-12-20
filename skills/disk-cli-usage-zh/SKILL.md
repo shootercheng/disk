@@ -16,18 +16,28 @@ description: 使用 shootercheng/disk v3 命令行工具扫描大文件与大文
 
 ## 安装方式
 
-使用 Go 安装（需 Go `1.25.5`）：
+### 方式一：直接下载 Release 二进制文件（推荐，无需安装 Go）
+
+前往 [GitHub Releases](https://github.com/shootercheng/disk/releases) 下载对应平台的可执行文件即可直接使用：
+
+- **Windows (amd64)**：下载 `disk.exe`，在终端中直接运行。
+- **Linux (amd64)**：下载 `disk`，赋予可执行权限后运行：
+
+```bash
+chmod +x ./disk
+./disk -h
+```
+
+### 方式二：通过 Go 安装（可选）
+
+如果本机已安装 Go `1.25.5`：
 
 ```bash
 go install github.com/shootercheng/disk/v3@latest
 disk -h
 ```
 
-或在源码目录直接运行：
-
-```bash
-go run . -h
-```
+或在源码目录直接运行 `go run . -h`。
 
 ## 三阶段使用流程
 
