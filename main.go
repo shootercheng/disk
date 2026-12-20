@@ -59,22 +59,22 @@ func delExistsFile(filePath string) {
 
 func scanFile() {
 	if rootPath == "" {
-		fmt.Println(locales.GetMsg(constants.MAIN_ROOT_PATH_EMPTY_KEY))
-		os.Exit(0)
+		fmt.Fprintln(os.Stderr, locales.GetMsg(constants.MAIN_ROOT_PATH_EMPTY_KEY))
+		os.Exit(1)
 	}
 	if outputPath == "" {
-		fmt.Println(locales.GetMsg(constants.MAIN_OUTPUT_FILE_EMPTY_KEY))
-		os.Exit(0)
+		fmt.Fprintln(os.Stderr, locales.GetMsg(constants.MAIN_OUTPUT_FILE_EMPTY_KEY))
+		os.Exit(1)
 	}
 
 	rootFile, err := os.Stat(rootPath)
 	if err != nil {
-		fmt.Println(locales.GetMsg(constants.MAIN_INPUT_PATH_ERROR_KEY))
-		os.Exit(0)
+		fmt.Fprintln(os.Stderr, locales.GetMsg(constants.MAIN_INPUT_PATH_ERROR_KEY), err)
+		os.Exit(1)
 	}
 	if !rootFile.IsDir() {
-		fmt.Println(locales.GetMsg(constants.MAIN_INPUT_PATH_NOT_DIR_KEY))
-		os.Exit(0)
+		fmt.Fprintln(os.Stderr, locales.GetMsg(constants.MAIN_INPUT_PATH_NOT_DIR_KEY))
+		os.Exit(1)
 	}
 
 	outPutFile, err := os.Stat(outputPath)
@@ -105,7 +105,7 @@ func scanFile() {
 
 func cleanFile() {
 	if outputPath == "" {
-		fmt.Println(locales.GetMsg(constants.MAIN_OUTPUT_FILE_PARAM_EMPTY_KEY))
+		fmt.Fprintln(os.Stderr, locales.GetMsg(constants.MAIN_OUTPUT_FILE_PARAM_EMPTY_KEY))
 		os.Exit(1)
 	}
 	fmt.Printf(locales.GetMsg(constants.MAIN_START_CLEAN_KEY), outputPath)
