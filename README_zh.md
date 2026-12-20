@@ -1,6 +1,6 @@
 # disk — 文件扫描与交互式清理命令行工具
 
-[English](README.md) | [常见问题 FAQ](https://www.google.com/search?q=FAQ.md)
+[English](README.md) | [常见问题 FAQ](FAQ.md)
 
 一个轻量级、跨平台的 Go 命令行工具，用于按字节阈值递归扫描目录中的大文件与大文件夹，将结果输出到文件，可选调用 AI 生成清理建议与风险评级，并支持在命令行中交互式确认与删除。
 

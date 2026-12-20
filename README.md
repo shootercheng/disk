@@ -1,6 +1,6 @@
 # disk — File Scan & Interactive Cleanup CLI
 
-[中文文档](https://www.google.com/search?q=README_zh.md) | [FAQ](https://www.google.com/search?q=FAQ.md)
+[中文文档](README_zh.md) | [FAQ](FAQ.md)
 
 A lightweight, cross-platform Go command-line tool that scans a directory tree for large files/folders exceeding a byte threshold, outputs the results to a file, optionally generates AI-powered cleanup suggestions, and lets you interactively review and delete them.
 
