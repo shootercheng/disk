@@ -19,6 +19,7 @@ const (
 	CLEAN_DIR_NOT_EMPTY_KEY            = "clean_dir_not_empty"
 	CLEAN_FILE_NOT_EXISTS_KEY          = "clean_file_not_exists"
 	CLEAN_INPUT_ILLEGAL_KEY            = "clean_input_illegal"
+	CLEAN_AI_ADVICE_KEY                = "clean_ai_advice_key"
 	MAIN_ROOT_PATH_EMPTY_KEY           = "main_root_path_empty"
 	MAIN_OUTPUT_FILE_EMPTY_KEY         = "main_output_file_empty"
 	MAIN_INPUT_PATH_ERROR_KEY          = "main_input_path_error"
@@ -32,6 +33,8 @@ const (
 	MAIN_METHOD_ERROR_KEY              = "main_method_error"
 	MAIN_DELETE_FILE_FAIL_KEY          = "main_delete_file_fail"
 	MAIN_DELETE_SCAN_FILE_SUCCESS_KEY  = "main_delete_scan_file_success"
+	MAIN_ADVICE_LOAD_ERROR             = "main_advice_load_error"
+	ADVISOR_KEEP_RESON_KEY             = "advisor_keep_reson"
 
 	// flag
 	FILE        = "File"

@@ -13,6 +13,7 @@
     "clean_dir_not_empty": "待删除的文件夹不为空",
     "clean_file_not_exists": "文件[%s]不存在\n",
     "clean_input_illegal": "\n非法输入:[%s]\n",
+    "clean_ai_advice_key": "[AI: %s | 风险等级: %s | 理由: %s]\n",
     "main_root_path_empty": "扫描根路径不能为空",
     "main_output_file_empty": "扫描输出文件不能为空",
     "main_input_path_error": "输入文件路径错误",
@@ -26,9 +27,11 @@
     "main_method_error": "命令行参数m错误,请输入scan或者clean",
     "main_delete_file_fail": "删除文件:%s,失败:%s\n",
     "main_delete_scan_file_success": "删除扫描输出文件:%s 成功\n",
+    "main_advice_load_error": "建议json [%s] 加载错误\n",
     "flag_method_usage": "执行方法:scan或者clean",
     "flag_root_path_usage": "扫描根路径",
     "flag_output_path_usage": "扫描输出文件",
     "flag_threshold_usage": "文件大小阈值",
-    "flag_language_usage": "语言环境"
+    "flag_language_usage": "语言环境",
+    "advisor_keep_reson":"命中系统或敏感路径保护规则，强制保留"
 }
