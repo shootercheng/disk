@@ -1,6 +1,7 @@
 package clean
 
 import (
+	"bufio"
 	"context"
 	"fmt"
 	"os"
@@ -13,12 +14,14 @@ import (
 type Cleaner struct {
 	scanOutputPath string
 	ctx            context.Context
+	inputCh        chan string
 }
 
 func NewCleaner(scanOutputPath string, ctx context.Context) *Cleaner {
 	return &Cleaner{
 		scanOutputPath: scanOutputPath,
 		ctx:            ctx,
+		inputCh:        make(chan string),
 	}
 }
 
@@ -31,6 +34,16 @@ func (c *Cleaner) CleanFile() {
 	fileContent := string(fileBytes)
 	dataLines := strings.Split(fileContent, "\n")
 	indexMap := make(map[int]string)
+	go func() {
+		reader := bufio.NewReader(os.Stdin)
+		for {
+			line, err := reader.ReadString('\n')
+			if err != nil {
+				fmt.Printf(locales.GetMsg(constants.CLEAN_INPUT_ILLEGAL_KEY), err.Error())
+			}
+			c.inputCh <- strings.TrimRight(line, "\r\n")
+		}
+	}()
 	c.deleteFIleOrDir(dataLines, indexMap, constants.FILE)
 	c.deleteFIleOrDir(dataLines, indexMap, constants.FILE_DIR)
 	c.writeDelResult(dataLines, indexMap)
@@ -52,33 +65,33 @@ func (c *Cleaner) writeDelResult(dataLines []string, indexMap map[int]string) {
 }
 
 func (c *Cleaner) deleteFIleOrDir(lines []string, indexMap map[int]string, delType string) {
-	for index, line := range lines {
+	lis := len(lines)
+	for index := 0; index < lis; index++ {
+		line := lines[index]
+		if len(line) == 0 {
+			continue
+		}
+		if strings.HasPrefix(line, constants.DELETE_FLAG) {
+			continue
+		}
+		filePrefix := fmt.Sprintf("[%s]:", delType)
+		content, found := strings.CutPrefix(line, filePrefix)
+		if !found {
+			continue
+		}
+		lastIndex := strings.LastIndex(content, ",")
+		if lastIndex == -1 {
+			continue
+		}
+		filePath := content[:lastIndex]
+		fmt.Printf(locales.GetMsg(constants.CLEAN_CONFIRM_DELETE_KEY), delType, filePath)
 		select {
 		case <-c.ctx.Done():
 			fmt.Println(locales.GetMsg(constants.CLEAN_BREAK_EXIT_KEY))
 			c.writeDelResult(lines, indexMap)
 			os.Exit(1)
 			return
-		default:
-			if len(line) == 0 {
-				continue
-			}
-			if strings.HasPrefix(line, constants.DELETE_FLAG) {
-				continue
-			}
-			filePrefix := fmt.Sprintf("[%s]:", delType)
-			content, found := strings.CutPrefix(line, filePrefix)
-			if !found {
-				continue
-			}
-			lastIndex := strings.LastIndex(content, ",")
-			if lastIndex == -1 {
-				continue
-			}
-			filePath := content[:lastIndex]
-			var userInput string
-			fmt.Printf(locales.GetMsg(constants.CLEAN_CONFIRM_DELETE_KEY), delType, filePath)
-			fmt.Scanln(&userInput)
+		case userInput := <-c.inputCh:
 			userInput = strings.ToUpper(strings.Trim(userInput, " "))
 			switch userInput {
 			case "Y":
@@ -114,6 +127,7 @@ func (c *Cleaner) deleteFIleOrDir(lines []string, indexMap map[int]string, delTy
 				os.Exit(0)
 			default:
 				fmt.Println(locales.GetMsg(constants.CLEAN_UNKNOWN_COMMAND_KEY))
+				index--
 			}
 		}
 	}

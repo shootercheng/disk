@@ -18,6 +18,7 @@ const (
 	CLEAN_BREAK_EXIT_KEY               = "clean_break_exit"
 	CLEAN_DIR_NOT_EMPTY_KEY            = "clean_dir_not_empty"
 	CLEAN_FILE_NOT_EXISTS_KEY          = "clean_file_not_exists"
+	CLEAN_INPUT_ILLEGAL_KEY            = "clean_input_illegal"
 	MAIN_ROOT_PATH_EMPTY_KEY           = "main_root_path_empty"
 	MAIN_OUTPUT_FILE_EMPTY_KEY         = "main_output_file_empty"
 	MAIN_INPUT_PATH_ERROR_KEY          = "main_input_path_error"
