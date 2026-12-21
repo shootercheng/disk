@@ -32,10 +32,6 @@ func (c *Cleaner) SetAdviceMap(adviceMap map[string]advisor.Advice) {
 	c.adviceMap = adviceMap
 }
 
-func (c *Cleaner) SetAutoExecute(autoExecute bool) {
-	c.autoExecute = autoExecute
-}
-
 func (c *Cleaner) CleanFile() {
 	fileBytes, err := os.ReadFile(c.scanOutputPath)
 	if err != nil {
@@ -52,9 +48,7 @@ func (c *Cleaner) CleanFile() {
 			line, err := reader.ReadString('\n')
 			if err != nil {
 				fmt.Printf(locales.GetMsg(constants.CLEAN_INPUT_ILLEGAL_KEY), err.Error())
-				if c.autoExecute {
-					return
-				}
+				return
 			}
 			c.inputCh <- strings.TrimRight(line, "\r\n")
 		}

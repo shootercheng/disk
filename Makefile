@@ -1,10 +1,14 @@
 .PHONY: build run test clean
 
-build: build-disk
+build: clean build-disk build-disk-tool
 
-build-disk: clean
-	@mkdir bin
+build-disk:
+	@mkdir -p bin
 	go build -o bin/go-disk ./cmd/disk
+
+build-disk-tool: 
+	@mkdir -p bin
+	go build -o bin/go-disk-tools ./cmd/disk-tools
 
 run:
 	go run .

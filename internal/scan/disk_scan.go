@@ -56,7 +56,7 @@ func (s *Scanner) ScanFileByPath(path string) int64 {
 			if dirSize >= s.thresholdByte {
 				entry := &ScanEntry{
 					Type:      constants.FILE_DIR,
-					Path:      path,
+					Path:      currenDirPath,
 					SizeBytes: dirSize,
 				}
 				s.recordOverThresHoldFile(entry)
@@ -74,7 +74,7 @@ func (s *Scanner) ScanFileByPath(path string) int64 {
 			if fileSize >= s.thresholdByte {
 				entry := &ScanEntry{
 					Type:      constants.FILE_DIR,
-					Path:      path,
+					Path:      filePath,
 					SizeBytes: fileSize,
 				}
 				s.recordOverThresHoldFile(entry)
@@ -95,6 +95,7 @@ func (s *Scanner) writeThresholdPathInfo(content string) {
 
 func (s *Scanner) recordOverThresHoldFile(scanEntry *ScanEntry) {
 	humanSize := ConvertUnit(scanEntry.SizeBytes)
+	scanEntry.SizeHuman = humanSize
 	content := fmt.Sprintf("[%s]:%s,%s\n", scanEntry.Type, scanEntry.Path, humanSize)
 	fmt.Print(content)
 	s.writeThresholdPathInfo(content)
@@ -136,7 +137,7 @@ type ScanEntry struct {
 	SizeHuman string `json:"size_human"`
 }
 
-func ScanEntries(rootPath string, thresholdByte int64, workers int) ([]*ScanEntry, int64) {
+func ScanEntries(rootPath string, thresholdByte int64) ([]*ScanEntry, int64) {
 	s := NewScanner(thresholdByte, nil)
 	s.collect = true
 	total := s.ScanInputPath(rootPath)

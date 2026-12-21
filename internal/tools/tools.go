@@ -5,7 +5,6 @@ import (
 	"fmt"
 	"os"
 	"path/filepath"
-	"runtime"
 	"strings"
 
 	"github.com/shootercheng/disk/v3/internal/advisor"
@@ -55,10 +54,6 @@ func Definitions() []ToolDef {
 					"threshold_bytes": map[string]any{
 						"type":        "integer",
 						"description": "Minimum file/folder size in bytes (default 1073741824, i.e. 1GB)",
-					},
-					"workers": map[string]any{
-						"type":        "integer",
-						"description": "Concurrency workers (1 for HDD, default CPU count)",
 					},
 				},
 				"required": []string{"root_path"},
@@ -120,7 +115,6 @@ func NewExecutor(allowRoot string) *Executor {
 type scanArgs struct {
 	RootPath       string `json:"root_path"`
 	ThresholdBytes int64  `json:"threshold_bytes"`
-	Workers        int    `json:"workers"`
 }
 
 type scanItemResult struct {
@@ -203,11 +197,8 @@ func (e *Executor) Execute(name string, rawArgs json.RawMessage) (any, error) {
 		if args.ThresholdBytes <= 0 {
 			args.ThresholdBytes = constants.GB_CAP
 		}
-		if args.Workers <= 0 {
-			args.Workers = runtime.NumCPU()
-		}
 
-		entries, total := scan.ScanEntries(args.RootPath, args.ThresholdBytes, args.Workers)
+		entries, total := scan.ScanEntries(args.RootPath, args.ThresholdBytes)
 		items := make([]scanItemResult, 0, len(entries))
 		for _, entry := range entries {
 			items = append(items, scanItemResult{

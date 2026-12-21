@@ -84,27 +84,6 @@ func TestExecutorScanAndDeleteSafety(t *testing.T) {
 	}
 }
 
-// func TestMCPServerListAndCall(t *testing.T) {
-// 	root := t.TempDir()
-// 	reqLines := strings.Join([]string{
-// 		`{"jsonrpc":"2.0","id":1,"method":"initialize","params":{}}`,
-// 		`{"jsonrpc":"2.0","method":"notifications/initialized"}`,
-// 		`{"jsonrpc":"2.0","id":2,"method":"tools/list"}`,
-// 		`{"jsonrpc":"2.0","id":3,"method":"tools/call","params":{"name":"disk_scan","arguments":{"root_path":` + quoteJSON(t, root) + `,"threshold_bytes":10}}}`,
-// 		"",
-// 	}, "\n")
-
-// 	var out bytes.Buffer
-// 	srv := mcp.NewServer(strings.NewReader(reqLines), &out, tools.NewExecutor(root))
-// 	if err := srv.Serve(); err != nil {
-// 		t.Fatalf("MCP Serve failed: %v", err)
-// 	}
-// 	got := out.String()
-// 	if !strings.Contains(got, `"protocolVersion"`) || !strings.Contains(got, `"disk_scan"`) || !strings.Contains(got, `"inputSchema"`) {
-// 		t.Fatalf("unexpected MCP responses:\n%s", got)
-// 	}
-// }
-
 func mustMarshal(t *testing.T, v any) []byte {
 	t.Helper()
 	b, err := json.Marshal(v)
@@ -112,13 +91,4 @@ func mustMarshal(t *testing.T, v any) []byte {
 		t.Fatalf("marshal failed: %v", err)
 	}
 	return b
-}
-
-func quoteJSON(t *testing.T, s string) string {
-	t.Helper()
-	b, err := json.Marshal(s)
-	if err != nil {
-		t.Fatalf("json quote failed: %v", err)
-	}
-	return string(b)
 }
