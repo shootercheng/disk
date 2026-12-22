@@ -2,6 +2,8 @@
 
 [中文文档](README_zh.md) | [FAQ](FAQ.md)
 
+**Related repository:** [disk-web](https://github.com/shootercheng/disk-web) - Web interface for reviewing and cleaning the `scan.txt` and `advice.json` files produced by disk.
+
 A lightweight, cross-platform Go command-line tool that scans a directory tree for large files/folders exceeding a byte threshold, outputs the results to a file, optionally generates AI-powered cleanup suggestions, and lets you interactively review and delete them.
 
 ## Features

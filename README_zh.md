@@ -2,6 +2,8 @@
 
 [English](README.md) | [常见问题 FAQ](FAQ.md)
 
+**关联仓库：** [disk-web](https://github.com/shootercheng/disk-web) - 用于在 Web 界面中查看和清理 disk 生成的 `scan.txt` 与可选 `advice.json`。
+
 一个轻量级、跨平台的 Go 命令行工具，用于按字节阈值递归扫描目录中的大文件与大文件夹，将结果输出到文件，可选调用 AI 生成清理建议与风险评级，并支持在命令行中交互式确认与删除。
 
 ## 功能特性
