@@ -10,6 +10,7 @@ import (
 	"net/http"
 	"os"
 	"path/filepath"
+	"strconv"
 	"strings"
 	"time"
 
@@ -31,7 +32,7 @@ const (
 	DefaultBatchSize = 50
 	DefaultTimeout   = 60 * time.Second
 
-	SystemPromptEn = `You are a safe disk cleanup assistant. Given file/folder metadata (type, path, size), recommend what to do with each item.
+	SystemPromptEn = `You are a safe disk cleanup assistant. Given file/folder metadata (id, type, path, size), recommend what to do with each item.
 	Rules:
 		1. Caches, temp files, installer leftovers, and old logs are usually action="delete", risk="low".
 		2. Unknown files, backups, or VM images should be action="review", risk="medium".
@@ -40,7 +41,7 @@ const (
 	Response example:
 		%s
 	`
-	SystemPromptZh = `你是一个磁盘清理安全助手。根据给定的文件/文件夹元数据（type、path、size）判断每项的清理建议。
+	SystemPromptZh = `你是一个磁盘清理安全助手。根据给定的文件/文件夹元数据（id、type、path、size）判断每项的清理建议。
 	规则：
 		1. 缓存、临时文件、安装包残留、旧日志通常标为 action="delete"、risk="low"。
 		2. 不确定用途的文件、备份、虚拟机镜像标为 action="review"、risk="medium"。
@@ -51,9 +52,9 @@ const (
 	`
 	ResponseEg = `
 		[
-			{"path":"/tmp/app.cache","action":"delete","risk":"low","reason":"cache"},
-			{"path":"/backup/","action":"review","risk":"medium","reason":"backup"},
-			{"path":"/etc/","action":"keep","risk":"high","reason":"system path"},
+			{"id":"1","path":"/tmp/app.cache","action":"delete","risk":"low","reason":"cache"},
+			{"id":"2","path":"/backup/","action":"review","risk":"medium","reason":"backup"},
+			{"id":"3","path":"/etc/","action":"keep","risk":"high","reason":"system path"},
 		]
 	`
 )
@@ -74,6 +75,7 @@ type ScanEntry struct {
 	Type string `json:"type"`
 	Path string `json:"path"`
 	Size string `json:"size"`
+	Id   string `json:"id"`
 }
 
 // Advice holds the LLM cleanup recommendation for a single path.
@@ -82,6 +84,7 @@ type Advice struct {
 	Action string `json:"action"` // delete | keep | review
 	Risk   string `json:"risk"`   // low | medium | high
 	Reason string `json:"reason"`
+	Id     string `json:"id"`
 }
 
 // Advisor queries an OpenAI-compatible API to produce cleanup suggestions.
@@ -119,7 +122,7 @@ func ParseScanFile(path string) ([]ScanEntry, error) {
 		return nil, err
 	}
 	var entries []ScanEntry
-	for _, rawLine := range strings.Split(string(data), "\n") {
+	for rawLine := range strings.SplitSeq(string(data), "\n") {
 		line := strings.TrimSpace(rawLine)
 		if line == "" || strings.HasPrefix(line, constants.DELETE_FLAG) {
 			continue
@@ -168,17 +171,37 @@ func (a *Advisor) Advise(entries []ScanEntry) ([]Advice, error) {
 		return nil, nil
 	}
 	var results []Advice
-	for start := 0; start < len(entries); start += a.cfg.BatchSize {
-		end := min(start+a.cfg.BatchSize, len(entries))
-		batchAdvice, err := a.adviseBatch(entries[start:end])
+	idEntryMap := make(map[string]ScanEntry, len(entries))
+	var requestEntries []ScanEntry
+	for i, entry := range entries {
+		strId := strconv.Itoa(i + 1)
+		if IsProtectedPath(entry.Path) {
+			advice := Advice{
+				Id:     strId,
+				Path:   entry.Path,
+				Action: ActionKeep,
+				Risk:   RiskHigh,
+				Reason: locales.GetMsg(constants.ADVISOR_KEEP_RESON_KEY),
+			}
+			results = append(results, advice)
+			continue
+		}
+		entry.Id = strId
+		idEntryMap[entry.Id] = entry
+		requestEntries = append(requestEntries, entry)
+		i++
+	}
+
+	toRequestLen := len(requestEntries)
+	for start := 0; start < toRequestLen; start += a.cfg.BatchSize {
+		end := min(start+a.cfg.BatchSize, toRequestLen)
+		batchAdvice, err := a.adviseBatch(requestEntries[start:end])
 		if err != nil {
 			return results, err
 		}
 		for i := range batchAdvice {
-			if IsProtectedPath(batchAdvice[i].Path) {
-				batchAdvice[i].Action = ActionKeep
-				batchAdvice[i].Risk = RiskHigh
-				batchAdvice[i].Reason = locales.GetMsg(constants.ADVISOR_KEEP_RESON_KEY)
+			if entry, ok := idEntryMap[batchAdvice[i].Id]; ok {
+				batchAdvice[i].Path = entry.Path
 			}
 		}
 		results = append(results, batchAdvice...)

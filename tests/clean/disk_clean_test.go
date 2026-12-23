@@ -162,7 +162,6 @@ func TestCleanFileYesNoQuit(t *testing.T) {
 	defer restore()
 
 	c := clean.NewCleaner(scanPath, context.Background())
-	c.SetAutoExecute(true)
 	runCleanWithTimeout(t, c)
 
 	assertNotExist(t, fileA) // Y: 已删除
@@ -194,7 +193,6 @@ func TestCleanFileInputExhaustedEOF(t *testing.T) {
 	defer restore()
 
 	c := clean.NewCleaner(scanPath, context.Background())
-	c.SetAutoExecute(true)
 	runCleanWithTimeout(t, c) // 关键断言:必须在超时内返回
 
 	assertNotExist(t, fileA)
@@ -271,7 +269,6 @@ func TestCleanFileFolderDeletionRules(t *testing.T) {
 	defer restore()
 
 	c := clean.NewCleaner(scanPath, context.Background())
-	c.SetAutoExecute(true)
 	runCleanWithTimeout(t, c)
 
 	assertNotExist(t, emptyDir)
@@ -298,7 +295,6 @@ func TestCleanFileUnknownCommandRetry(t *testing.T) {
 	defer restore()
 
 	c := clean.NewCleaner(scanPath, context.Background())
-	c.SetAutoExecute(true)
 	runCleanWithTimeout(t, c)
 
 	assertNotExist(t, fileA)

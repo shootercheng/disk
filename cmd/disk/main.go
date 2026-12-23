@@ -95,14 +95,13 @@ func scanFile() {
 		return
 	}
 	defer sacnOutFile.Close()
-	scan.Output_File = sacnOutFile
-	scan.Threshold_Byte = thresholdByte
+	sc := scan.NewScanner(thresholdByte, sacnOutFile)
 
 	fmt.Printf(locales.GetMsg(constants.MAIN_SCAN_INFO_KEY), rootPath, outputPath, thresholdByte)
 	system.PrintSysInfo()
 
 	t := time.Now()
-	scan.ScanInputPath(rootPath)
+	sc.ScanInputPath(rootPath)
 	cost_time := time.Since(t)
 	fmt.Printf("%s%s\n", locales.GetMsg(constants.MAIN_SCAN_TIME_KEY), cost_time)
 }

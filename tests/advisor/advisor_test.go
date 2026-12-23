@@ -43,7 +43,7 @@ func TestAdviseAndGuardrails(t *testing.T) {
 				{
 					"message": map[string]string{
 						"role":    "assistant",
-						"content": "```json\n[{\"path\":\"/tmp/app.cache\",\"action\":\"delete\",\"risk\":\"low\",\"reason\":\"cache\"},{\"path\":\"/home/user/.ssh/id_rsa\",\"action\":\"delete\",\"risk\":\"low\",\"reason\":\"wrong\"}]\n```",
+						"content": "```json\n[{\"id\":\"1\",\"path\":\"/tmp/app.cache\",\"action\":\"delete\",\"risk\":\"low\",\"reason\":\"cache\"}]\n```",
 					},
 				},
 			},
@@ -70,10 +70,18 @@ func TestAdviseAndGuardrails(t *testing.T) {
 	if len(list) != 2 {
 		t.Fatalf("expected 2 results, got %d", len(list))
 	}
-	if list[0].Action != advisor.ActionDelete {
-		t.Fatalf("expected delete for cache, got %+v", list[0])
-	}
-	if list[1].Action != advisor.ActionKeep || list[1].Risk != advisor.RiskHigh {
-		t.Fatalf("expected protected path override to keep/high, got %+v", list[1])
+	for _, advise := range list {
+		switch advise.Id {
+		case "1":
+			if advise.Action != advisor.ActionDelete {
+				t.Fatalf("expected delete for cache, got %+v", list[0])
+			}
+		case "2":
+			if advise.Action != advisor.ActionKeep || advise.Risk != advisor.RiskHigh {
+				t.Fatalf("expected protected path override to keep/high, got %+v", list[1])
+			}
+		default:
+			t.Fatalf("unknown return id")
+		}
 	}
 }
