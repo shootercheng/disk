@@ -113,6 +113,12 @@ func NewAdvisor(cfg Config, ctx context.Context) *Advisor {
 	if cfg.Timeout <= 0 {
 		cfg.Timeout = DefaultTimeout
 	}
+	if cfg.ConcurrencySize <= 0 {
+		cfg.ConcurrencySize = DefaultConcurrencySize
+	}
+	if cfg.MaxRetry <= 0 {
+		cfg.MaxRetry = DefaultMaxRetry
+	}
 	client := cfg.HTTPClient
 	if client == nil {
 		client = &http.Client{Timeout: cfg.Timeout}
