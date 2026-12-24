@@ -3,3 +3,4 @@ scan.txt
 *.exe
 bin
 advice.json
+*.tar.gz

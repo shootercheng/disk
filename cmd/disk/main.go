@@ -152,7 +152,7 @@ func adviseFile() {
 	}
 
 	batchSize, _ := getEnvOrDefault("LLM_REQUEST_BATCH", advisor.DefaultBatchSize)
-	concurrenySize, _ := getEnvOrDefault("LLM_REQUEST_CONCURRENY", advisor.DefaultConcurrencySize)
+	concurrenySize, _ := getEnvOrDefault("LLM_REQUEST_CONCURRENCY", advisor.DefaultConcurrencySize)
 	maxRetry, _ := getEnvOrDefault("LLM_REQUEST_RETRY", advisor.DefaultMaxRetry)
 
 	cfg := advisor.Config{
