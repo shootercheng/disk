@@ -71,9 +71,10 @@ flowchart TD
 
 | Module / File | Responsibility |
 | :--- | :--- |
-| `cmd/disk/main.go` | Main CLI entry point: parses `-m`/`-r`/`-o`/`-t`/`-l`/`-a`, loads locales, dispatches `scan` / `advisor` / `clean`, reads `LLM_*` environment variables, and binds `SIGINT`/`SIGTERM` via `signal.NotifyContext` |
+| `cmd/disk/main.go` | Main CLI entry point: parses `-m`/`-r`/`-o`/`-t`/`-j`/`-l`/`-a`, loads locales, dispatches `scan` / `advisor` / `clean`, reads `LLM_*` environment variables, and binds `SIGINT`/`SIGTERM` via `signal.NotifyContext` |
 | `cmd/disk-tools/main.go` | Tooling CLI entry point: exports OpenAI tool schemas (`-m=info`) and executes `disk_scan` / `disk_delete` calls (`-m=call`) with optional `-allow-root` restriction |
 | `internal/scan/disk_scan.go` | Recursive scanner: skips symlinks, aggregates directory sizes in post-order, writes matching entries to the output file, formats units via `ConvertUnit`, and provides `ScanEntries` for structured in-memory results |
+| `internal/scan/parallel.go` | Optional bounded parallel scanner; preserves the original scanner's logical-size accounting and output order |
 | `internal/advisor/advisor.go` | AI advisor: parses pending entries from `scan.txt`, assigns entry `id`s, short-circuits `IsProtectedPath` entries locally as `keep`/`high`, dispatches concurrent batched requests with retries to `/chat/completions`, maps responses back by `id`, and atomically saves/loads `advice.json` |
 | `internal/clean/disk_clean.go` | Interactive cleaner: `Cleaner` reads stdin in a dedicated goroutine, uses `select` to react to cancellation signals or channel close (`EOF`), supports `SetAdviceMap`, removes files before empty folders, writes back `{deleted}` markers, and returns control cleanly instead of calling `os.Exit` directly |
 | `internal/tools/tools.go` | Shared JSON Schema definitions (`ToolDef`, `OpenAITool`, `MCPTool`) and `Executor` implementing `disk_scan` and `disk_delete` with `AllowRoot` sandboxing, protected-path checks, empty-dir checks, and `dry_run` (default `true`) |
@@ -108,6 +109,7 @@ flowchart TD
 | `-r` | `string` | `""` | Scan root directory path (required when `-m=scan`) |
 | `-o` | `string` | `scan.txt` | Scan result output/input file path (if a directory is passed in `scan` mode, `scan.txt` is used inside it) |
 | `-t` | `int64` | `1073741824` | File/folder size threshold in bytes (default: 1 GB) |
+| `-j` | `int` | `1` | Maximum number of parallel scan workers; `1` keeps the original scanner |
 | `-l` | `string` | `en` | Output language environment (`en` or `zh`) |
 | `-a` | `string` | `""` | AI advice JSON file path (in `advisor` mode, defaults to `advice.json` if omitted; in `clean` mode, optionally loads advice from this file to display hints before each prompt) |
 
@@ -146,6 +148,9 @@ make build
 
 # Scan files/folders >= 5 bytes
 go run ./cmd/disk -r=/path/to/target -t=5
+
+# Scan with up to 8 parallel workers
+go run ./cmd/disk -r=/path/to/target -t=5 -j=8
 
 # Scan with Chinese output
 go run ./cmd/disk -r=/path/to/target -t=5 -l=zh
