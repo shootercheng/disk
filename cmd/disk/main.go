@@ -23,6 +23,7 @@ var (
 	rootPath      string
 	outputPath    string
 	thresholdByte int64
+	parallelism   int
 	language      string
 	advicePath    string
 )
@@ -32,6 +33,7 @@ func init() {
 	flag.StringVar(&rootPath, "r", "", "Scan root path")
 	flag.StringVar(&outputPath, "o", "scan.txt", "Scan output file")
 	flag.Int64Var(&thresholdByte, "t", 1024*1024*1024, "File size threshold")
+	flag.IntVar(&parallelism, "j", 1, "Maximum number of parallel scan workers (1 uses the original scanner)")
 	flag.StringVar(&language, "l", "en", "Language environment")
 	flag.StringVar(&advicePath, "a", "", "AI advice JSON file (default advice.json in advise mode)")
 }
@@ -70,6 +72,10 @@ func scanFile() {
 		fmt.Fprintln(os.Stderr, locales.GetMsg(constants.MAIN_OUTPUT_FILE_EMPTY_KEY))
 		os.Exit(1)
 	}
+	if parallelism < 1 {
+		fmt.Fprintln(os.Stderr, "parallelism must be at least 1")
+		os.Exit(1)
+	}
 
 	rootFile, err := os.Stat(rootPath)
 	if err != nil {
@@ -101,7 +107,11 @@ func scanFile() {
 	system.PrintSysInfo()
 
 	t := time.Now()
-	sc.ScanInputPath(rootPath)
+	if parallelism == 1 {
+		sc.ScanInputPath(rootPath)
+	} else {
+		sc.ScanInputPathParallel(rootPath, parallelism)
+	}
 	cost_time := time.Since(t)
 	fmt.Printf("%s%s\n", locales.GetMsg(constants.MAIN_SCAN_TIME_KEY), cost_time)
 }

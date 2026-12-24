@@ -71,9 +71,10 @@ flowchart TD
 
 | 模块 / 文件 | 职责说明 |
 | :--- | :--- |
-| `cmd/disk/main.go` | 主 CLI 入口：解析 `-m`/`-r`/`-o`/`-t`/`-l`/`-a` 参数，加载语言包，分发 `scan` / `advisor` / `clean` 任务，读取 `LLM_*` 环境变量，并通过 `signal.NotifyContext` 监听 `SIGINT`、`SIGTERM` |
+| `cmd/disk/main.go` | 主 CLI 入口：解析 `-m`/`-r`/`-o`/`-t`/`-j`/`-l`/`-a` 参数，加载语言包，分发 `scan` / `advisor` / `clean` 任务，读取 `LLM_*` 环境变量，并通过 `signal.NotifyContext` 监听 `SIGINT`、`SIGTERM` |
 | `cmd/disk-tools/main.go` | 工具 CLI 入口：输出 OpenAI 工具定义 JSON（`-m=info`），或执行 `disk_scan` / `disk_delete` 调用（`-m=call`），支持 `-allow-root` 限制操作目录 |
 | `internal/scan/disk_scan.go` | 递归扫描核心：跳过符号链接，后序汇总目录大小，将达到阈值的条目写入输出文件，提供 `ConvertUnit` 单位转换与 `ScanEntries` 结构化结果接口 |
+| `internal/scan/parallel.go` | 可选的有界并行扫描器；保留原扫描器的逻辑大小统计和输出顺序 |
 | `internal/advisor/advisor.go` | AI 清理建议核心：解析 `scan.txt` 中未删除条目并绑定 `id`，在请求前通过 `IsProtectedPath` 本地拦截敏感路径为 `keep`/`high`，并发分批请求并重试 `/chat/completions` 接口，按 `id` 回填原路径，并提供 `advice.json` 原子写入与加载 |
 | `internal/clean/disk_clean.go` | 交互式清理核心：`Cleaner` 通过独立 goroutine 读取标准输入并结合 `select` 响应退出信号或通道关闭（`EOF`）；支持 `SetAdviceMap`；先删文件再删空目录，回写 `{deleted}` 标记，并通过返回布尔值交由上层控制退出 |
 | `internal/tools/tools.go` | 统一维护工具 JSON Schema（`ToolDef`、`OpenAITool`、`MCPTool`）及 `Executor`，实现 `disk_scan` 与 `disk_delete`（含 `AllowRoot` 校验、敏感路径保护、非空目录检查与默认 `dry_run=true`） |
@@ -108,6 +109,7 @@ flowchart TD
 | `-r` | `string` | `""` | 扫描根路径（`-m=scan` 时必填） |
 | `-o` | `string` | `scan.txt` | 扫描结果输出/读取文件路径（扫描模式下若传入目录，则默认使用其下的 `scan.txt`） |
 | `-t` | `int64` | `1073741824` | 文件/文件夹大小阈值，单位为字节（默认 1 GB） |
+| `-j` | `int` | `1` | 并行扫描的最大 worker 数；`1` 时使用原有扫描器 |
 | `-l` | `string` | `en` | 输出语言环境（`en` 或 `zh`） |
 | `-a` | `string` | `""` | AI 建议 JSON 文件路径（`advisor` 模式下留空时默认写入 `advice.json`；`clean` 模式下指定该参数会在每次确认前展示对应 AI 建议） |
 
@@ -145,6 +147,9 @@ make build
 
 # 扫描 >= 5 字节的文件与文件夹
 go run ./cmd/disk -r=/path/to/target -t=5
+
+# 使用最多 8 个并行 worker 扫描
+go run ./cmd/disk -r=/path/to/target -t=5 -j=8
 
 # 使用中文提示输出
 go run ./cmd/disk -r=/path/to/target -t=5 -l=zh

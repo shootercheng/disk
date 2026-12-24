@@ -1,8 +1,10 @@
 package scan
 
 import (
+	"fmt"
 	"os"
 	"path/filepath"
+	"reflect"
 	"testing"
 
 	"github.com/shootercheng/disk/v3/internal/scan"
@@ -82,6 +84,74 @@ func TestScanFileByPath(t *testing.T) {
 			}
 		})
 	}
+}
+
+func TestScanEntriesParallelMatchesSerial(t *testing.T) {
+	rootDir := t.TempDir()
+	childDir := filepath.Join(rootDir, "bravo", "child")
+	if err := os.MkdirAll(childDir, 0755); err != nil {
+		t.Fatalf("create child directory: %v", err)
+	}
+
+	files := map[string]int{
+		filepath.Join(rootDir, "alpha.txt"):      20,
+		filepath.Join(rootDir, "bravo", "z.dat"): 25,
+		filepath.Join(childDir, "inner.dat"):     30,
+	}
+	for path, size := range files {
+		if err := os.WriteFile(path, make([]byte, size), 0644); err != nil {
+			t.Fatalf("create file %s: %v", path, err)
+		}
+	}
+	if err := os.Symlink(filepath.Join(rootDir, "alpha.txt"), filepath.Join(rootDir, "link")); err != nil {
+		t.Fatalf("create symlink: %v", err)
+	}
+
+	wantEntries, wantTotal := scan.ScanEntries(rootDir, 20)
+	for _, workers := range []int{1, 2, 8} {
+		t.Run(fmt.Sprintf("workers_%d", workers), func(t *testing.T) {
+			gotEntries, gotTotal := scan.ScanEntriesParallel(rootDir, 20, workers)
+			if gotTotal != wantTotal {
+				t.Fatalf("total = %d, want %d", gotTotal, wantTotal)
+			}
+			if !reflect.DeepEqual(gotEntries, wantEntries) {
+				t.Fatalf("entries differ:\n got: %#v\nwant: %#v", gotEntries, wantEntries)
+			}
+		})
+	}
+}
+
+func BenchmarkScanSerialAndParallel(b *testing.B) {
+	rootDir := b.TempDir()
+	content := make([]byte, 256)
+	for dir := 0; dir < 128; dir++ {
+		dirPath := filepath.Join(rootDir, fmt.Sprintf("dir-%03d", dir))
+		if err := os.MkdirAll(dirPath, 0755); err != nil {
+			b.Fatalf("create directory: %v", err)
+		}
+		for file := 0; file < 128; file++ {
+			filePath := filepath.Join(dirPath, fmt.Sprintf("file-%03d.dat", file))
+			if err := os.WriteFile(filePath, content, 0644); err != nil {
+				b.Fatalf("create file: %v", err)
+			}
+		}
+	}
+
+	const threshold = int64(1 << 60)
+	b.Run("serial", func(b *testing.B) {
+		scanner := scan.NewScanner(threshold, nil)
+		b.ReportAllocs()
+		for i := 0; i < b.N; i++ {
+			scanner.ScanFileByPath(rootDir)
+		}
+	})
+	b.Run("parallel_8", func(b *testing.B) {
+		scanner := scan.NewScanner(threshold, nil)
+		b.ReportAllocs()
+		for i := 0; i < b.N; i++ {
+			scanner.ScanFileByPathParallel(rootDir, 8)
+		}
+	})
 }
 
 func TestDivConversion(t *testing.T) {
