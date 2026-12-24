@@ -73,7 +73,7 @@ func (s *Scanner) ScanFileByPath(path string) int64 {
 			fileSumSize += fileSize
 			if fileSize >= s.thresholdByte {
 				entry := &ScanEntry{
-					Type:      constants.FILE_DIR,
+					Type:      constants.FILE,
 					Path:      filePath,
 					SizeBytes: fileSize,
 				}

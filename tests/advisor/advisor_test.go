@@ -70,18 +70,29 @@ func TestAdviseAndGuardrails(t *testing.T) {
 	if len(list) != 2 {
 		t.Fatalf("expected 2 results, got %d", len(list))
 	}
+	found1 := false
+	found2 := false
 	for _, advise := range list {
 		switch advise.Id {
 		case "1":
 			if advise.Action != advisor.ActionDelete {
 				t.Fatalf("expected delete for cache, got %+v", list[0])
 			}
+			found1 = true
 		case "2":
 			if advise.Action != advisor.ActionKeep || advise.Risk != advisor.RiskHigh {
 				t.Fatalf("expected protected path override to keep/high, got %+v", list[1])
 			}
+			found2 = true
 		default:
 			t.Fatalf("unknown return id")
 		}
+	}
+	if !found1 {
+		t.Fatal("expected id 1")
+	}
+
+	if !found2 {
+		t.Fatal("excepted id 2")
 	}
 }

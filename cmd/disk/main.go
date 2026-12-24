@@ -151,21 +151,18 @@ func adviseFile() {
 		return
 	}
 
-	llmRequestBatch := os.Getenv("LLM_REQUEST_BATCH")
-	batchSize := advisor.DefaultBatchSize
-	if llmRequestBatch != "" {
-		batchSize, err = strconv.Atoi(llmRequestBatch)
-		if err != nil {
-			fmt.Printf("Failed to parse LLM_REQUEST_BATCH env %s: %v\n", llmRequestBatch, err)
-			os.Exit(1)
-		}
-	}
+	batchSize, _ := getEnvOrDefault("LLM_REQUEST_BATCH", advisor.DefaultBatchSize)
+	concurrenySize, _ := getEnvOrDefault("LLM_REQUEST_CONCURRENY", advisor.DefaultConcurrencySize)
+	maxRetry, _ := getEnvOrDefault("LLM_REQUEST_RETRY", advisor.DefaultMaxRetry)
+
 	cfg := advisor.Config{
-		BaseURL:   os.Getenv("LLM_BASE_URL"),
-		APIKey:    os.Getenv("LLM_API_KEY"),
-		Model:     os.Getenv("LLM_MODEL"),
-		BatchSize: batchSize,
-		Language:  language,
+		BaseURL:         os.Getenv("LLM_BASE_URL"),
+		APIKey:          os.Getenv("LLM_API_KEY"),
+		Model:           os.Getenv("LLM_MODEL"),
+		BatchSize:       batchSize,
+		Language:        language,
+		ConcurrencySize: concurrenySize,
+		MaxRetry:        maxRetry,
 	}
 	ctx, stop := signal.NotifyContext(context.Background(), syscall.SIGINT, syscall.SIGTERM)
 	defer stop()
@@ -181,6 +178,20 @@ func adviseFile() {
 		os.Exit(1)
 	}
 	fmt.Printf("Saved %d AI suggestions to %s\n", len(results), targetAdvice)
+}
+
+func getEnvOrDefault(envKey string, defaultVal int) (int, error) {
+	envVal := os.Getenv(envKey)
+	result := defaultVal
+	var err error
+	if envVal != "" {
+		result, err = strconv.Atoi(envVal)
+		if err != nil {
+			fmt.Printf("Failed to parse %s env %s: %v, use default val %d\n", envKey, envVal, err, defaultVal)
+			return result, err
+		}
+	}
+	return result, nil
 }
 
 func main() {
