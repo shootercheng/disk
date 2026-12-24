@@ -198,6 +198,7 @@ func (a *Advisor) Advise(entries []ScanEntry) ([]Advice, error) {
 
 	maxConcurrency := make(chan int, a.cfg.ConcurrencySize)
 	var wg sync.WaitGroup
+	var mu sync.Mutex
 	toRequestLen := len(requestEntries)
 	for start := 0; start < toRequestLen; start += a.cfg.BatchSize {
 		end := min(start+a.cfg.BatchSize, toRequestLen)
@@ -223,6 +224,8 @@ func (a *Advisor) Advise(entries []ScanEntry) ([]Advice, error) {
 					batchAdvice[i].Path = entry.Path
 				}
 			}
+			defer mu.Unlock()
+			mu.Lock()
 			results = append(results, batchAdvice...)
 		}()
 	}
