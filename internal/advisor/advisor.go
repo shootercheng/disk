@@ -12,6 +12,7 @@ import (
 	"path/filepath"
 	"strconv"
 	"strings"
+	"sync"
 	"time"
 
 	"github.com/shootercheng/disk/v3/pkg/constants"
@@ -27,10 +28,12 @@ const (
 	RiskMedium = "medium"
 	RiskHigh   = "high"
 
-	DefaultBaseURL   = "https://api.openai.com/v1"
-	DefaultModel     = "gpt-4o-mini"
-	DefaultBatchSize = 50
-	DefaultTimeout   = 60 * time.Second
+	DefaultBaseURL         = "https://api.openai.com/v1"
+	DefaultModel           = "gpt-4o-mini"
+	DefaultBatchSize       = 50
+	DefaultTimeout         = 60 * time.Second
+	DefaultConcurrencySize = 5
+	DefaultMaxRetry        = 3
 
 	SystemPromptEn = `You are a safe disk cleanup assistant. Given file/folder metadata (id, type, path, size), recommend what to do with each item.
 	Rules:
@@ -61,13 +64,15 @@ const (
 
 // Config configures the OpenAI-compatible chat completions client.
 type Config struct {
-	BaseURL    string
-	APIKey     string
-	Model      string
-	Language   string
-	BatchSize  int
-	Timeout    time.Duration
-	HTTPClient *http.Client
+	BaseURL         string
+	APIKey          string
+	Model           string
+	Language        string
+	BatchSize       int
+	Timeout         time.Duration
+	HTTPClient      *http.Client
+	ConcurrencySize int
+	MaxRetry        int
 }
 
 // ScanEntry represents one pending (non-deleted) line from scan.txt.
@@ -107,6 +112,12 @@ func NewAdvisor(cfg Config, ctx context.Context) *Advisor {
 	}
 	if cfg.Timeout <= 0 {
 		cfg.Timeout = DefaultTimeout
+	}
+	if cfg.ConcurrencySize <= 0 {
+		cfg.ConcurrencySize = DefaultConcurrencySize
+	}
+	if cfg.MaxRetry <= 0 {
+		cfg.MaxRetry = DefaultMaxRetry
 	}
 	client := cfg.HTTPClient
 	if client == nil {
@@ -189,23 +200,42 @@ func (a *Advisor) Advise(entries []ScanEntry) ([]Advice, error) {
 		entry.Id = strId
 		idEntryMap[entry.Id] = entry
 		requestEntries = append(requestEntries, entry)
-		i++
 	}
 
+	maxConcurrency := make(chan int, a.cfg.ConcurrencySize)
+	var wg sync.WaitGroup
+	var mu sync.Mutex
 	toRequestLen := len(requestEntries)
 	for start := 0; start < toRequestLen; start += a.cfg.BatchSize {
 		end := min(start+a.cfg.BatchSize, toRequestLen)
-		batchAdvice, err := a.adviseBatch(requestEntries[start:end])
-		if err != nil {
-			return results, err
-		}
-		for i := range batchAdvice {
-			if entry, ok := idEntryMap[batchAdvice[i].Id]; ok {
-				batchAdvice[i].Path = entry.Path
+		wg.Add(1)
+		maxConcurrency <- start
+		go func() {
+			defer wg.Done()
+			defer func() {
+				<-maxConcurrency
+			}()
+			var batchAdvice []Advice
+			var err error
+			for i := range a.cfg.MaxRetry {
+				batchAdvice, err = a.adviseBatch(requestEntries[start:end])
+				if err != nil {
+					fmt.Printf("Requesting the large model failed: %d times\n", i+1)
+					continue
+				}
+				break
 			}
-		}
-		results = append(results, batchAdvice...)
+			for i := range batchAdvice {
+				if entry, ok := idEntryMap[batchAdvice[i].Id]; ok {
+					batchAdvice[i].Path = entry.Path
+				}
+			}
+			defer mu.Unlock()
+			mu.Lock()
+			results = append(results, batchAdvice...)
+		}()
 	}
+	wg.Wait()
 	return results, nil
 }
 
@@ -259,6 +289,7 @@ func (a *Advisor) adviseBatch(batch []ScanEntry) ([]Advice, error) {
 	}
 
 	start := time.Now()
+	fmt.Println("request start time:", start)
 	resp, err := a.client.Do(req)
 	fmt.Println("request llm time:", time.Since(start))
 	if err != nil {

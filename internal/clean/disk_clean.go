@@ -17,7 +17,6 @@ type Cleaner struct {
 	ctx            context.Context
 	inputCh        chan string
 	adviceMap      map[string]advisor.Advice
-	autoExecute    bool
 }
 
 func NewCleaner(scanOutputPath string, ctx context.Context) *Cleaner {
