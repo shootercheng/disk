@@ -2,6 +2,8 @@
 
 [English](README.md) | [常见问题 FAQ](FAQ.md)
 
+[![代码扫描开放告警数](badges/code-scanning.svg)](https://github.com/shootercheng/disk/security/code-scanning)
+
 **关联仓库：** [disk-web](https://github.com/shootercheng/disk-web) - 用于在 Web 界面中查看和清理 disk 生成的 `scan.txt` 与可选 `advice.json`。
 
 一个轻量级、跨平台的 Go 命令行工具集（`disk` 与 `disk-tools`），用于按字节阈值递归扫描目录中的大文件与大文件夹，可选并发调用 AI 生成带敏感路径保护的清理建议，支持安全交互式确认与断点续删，并提供符合 OpenAI Tool Calling / MCP 规范的工具 Schema 与执行入口。
