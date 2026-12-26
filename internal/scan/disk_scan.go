@@ -6,6 +6,7 @@ import (
 	"strconv"
 	"strings"
 
+	"github.com/shootercheng/disk/v3/internal/usage"
 	"github.com/shootercheng/disk/v3/pkg/constants"
 	"github.com/shootercheng/disk/v3/pkg/locales"
 	"github.com/shootercheng/disk/v3/pkg/system"
@@ -16,12 +17,14 @@ type Scanner struct {
 	outPutFile    *os.File
 	collect       bool
 	entries       []*ScanEntry
+	sizeProvider  usage.SizeProvider
 }
 
-func NewScanner(thresholdByte int64, outPutFile *os.File) *Scanner {
+func NewScanner(thresholdByte int64, outPutFile *os.File, u usage.SizeProvider) *Scanner {
 	return &Scanner{
 		thresholdByte: thresholdByte,
 		outPutFile:    outPutFile,
+		sizeProvider:  u,
 	}
 }
 
@@ -69,7 +72,10 @@ func (s *Scanner) ScanFileByPath(path string) int64 {
 		if err != nil {
 			fmt.Printf(locales.GetMsg(constants.SCAN_GET_FILE_INFO_FAIL_KEY), filePath, err.Error())
 		} else {
-			fileSize := fileInfo.Size()
+			fileSize, err := s.sizeProvider.Size(filePath, fileInfo)
+			if err != nil {
+				fmt.Printf(locales.GetMsg(constants.SCAN_GET_FILE_SIZE_FAIL_KEY), filePath, err.Error())
+			}
 			fileSumSize += fileSize
 			if fileSize >= s.thresholdByte {
 				entry := &ScanEntry{
@@ -138,7 +144,7 @@ type ScanEntry struct {
 }
 
 func ScanEntries(rootPath string, thresholdByte int64) ([]*ScanEntry, int64) {
-	s := NewScanner(thresholdByte, nil)
+	s := NewScanner(thresholdByte, nil, &usage.LogicalUsage{})
 	s.collect = true
 	total := s.ScanInputPath(rootPath)
 	return s.entries, total

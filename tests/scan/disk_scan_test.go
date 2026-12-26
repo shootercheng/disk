@@ -8,6 +8,7 @@ import (
 	"testing"
 
 	"github.com/shootercheng/disk/v3/internal/scan"
+	"github.com/shootercheng/disk/v3/internal/usage"
 )
 
 // TestScanFileByPath 测试扫描功能
@@ -72,7 +73,7 @@ func TestScanFileByPath(t *testing.T) {
 		},
 	}
 
-	sc := scan.NewScanner(0, nil)
+	sc := scan.NewScanner(0, nil, &usage.LogicalUsage{})
 
 	// 4. 执行测试用例
 	for _, tt := range tests {
@@ -139,14 +140,14 @@ func BenchmarkScanSerialAndParallel(b *testing.B) {
 
 	const threshold = int64(1 << 60)
 	b.Run("serial", func(b *testing.B) {
-		scanner := scan.NewScanner(threshold, nil)
+		scanner := scan.NewScanner(threshold, nil, &usage.LogicalUsage{})
 		b.ReportAllocs()
 		for i := 0; i < b.N; i++ {
 			scanner.ScanFileByPath(rootDir)
 		}
 	})
 	b.Run("parallel_8", func(b *testing.B) {
-		scanner := scan.NewScanner(threshold, nil)
+		scanner := scan.NewScanner(threshold, nil, &usage.LogicalUsage{})
 		b.ReportAllocs()
 		for i := 0; i < b.N; i++ {
 			scanner.ScanFileByPathParallel(rootDir, 8)

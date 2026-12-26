@@ -7,12 +7,14 @@ import (
 	"os"
 	"os/signal"
 	"strconv"
+	"strings"
 	"syscall"
 	"time"
 
 	"github.com/shootercheng/disk/v3/internal/advisor"
 	"github.com/shootercheng/disk/v3/internal/clean"
 	"github.com/shootercheng/disk/v3/internal/scan"
+	"github.com/shootercheng/disk/v3/internal/usage"
 	"github.com/shootercheng/disk/v3/pkg/constants"
 	"github.com/shootercheng/disk/v3/pkg/locales"
 	"github.com/shootercheng/disk/v3/pkg/system"
@@ -26,16 +28,18 @@ var (
 	parallelism   int
 	language      string
 	advicePath    string
+	usageType     string
 )
 
 func init() {
-	flag.StringVar(&methodType, "m", "scan", "Execution method: scan or clean")
+	flag.StringVar(&methodType, "m", "scan", "Execution method: scan, clean, advice")
 	flag.StringVar(&rootPath, "r", "", "Scan root path")
 	flag.StringVar(&outputPath, "o", "scan.txt", "Scan output file")
 	flag.Int64Var(&thresholdByte, "t", 1024*1024*1024, "File size threshold")
 	flag.IntVar(&parallelism, "j", 1, "Maximum number of parallel scan workers (1 uses the original scanner)")
 	flag.StringVar(&language, "l", "en", "Language environment")
 	flag.StringVar(&advicePath, "a", "", "AI advice JSON file (default advice.json in advise mode)")
+	flag.StringVar(&usageType, "u", "logical", "File size statistics type (default `logical` size)")
 }
 
 func loadLanguage() {
@@ -68,6 +72,10 @@ func scanFile() {
 		fmt.Fprintln(os.Stderr, locales.GetMsg(constants.MAIN_ROOT_PATH_EMPTY_KEY))
 		os.Exit(1)
 	}
+	formatPath, found := strings.CutSuffix(rootPath, system.FileSeparator)
+	if found {
+		rootPath = formatPath
+	}
 	if outputPath == "" {
 		fmt.Fprintln(os.Stderr, locales.GetMsg(constants.MAIN_OUTPUT_FILE_EMPTY_KEY))
 		os.Exit(1)
@@ -75,6 +83,18 @@ func scanFile() {
 	if parallelism < 1 {
 		fmt.Fprintln(os.Stderr, "parallelism must be at least 1")
 		os.Exit(1)
+	}
+	var sizeProvider usage.SizeProvider
+	if usageType != "" {
+		switch usageType {
+		case "logical":
+			sizeProvider = new(usage.LogicalUsage)
+		case "physical":
+			sizeProvider = new(usage.PhysicalUsage)
+		default:
+			fmt.Fprintln(os.Stderr, "usageType only support `logical`, `physical`")
+			os.Exit(1)
+		}
 	}
 
 	rootFile, err := os.Stat(rootPath)
@@ -101,7 +121,7 @@ func scanFile() {
 		return
 	}
 	defer sacnOutFile.Close()
-	sc := scan.NewScanner(thresholdByte, sacnOutFile)
+	sc := scan.NewScanner(thresholdByte, sacnOutFile, sizeProvider)
 
 	fmt.Printf(locales.GetMsg(constants.MAIN_SCAN_INFO_KEY), rootPath, outputPath, thresholdByte)
 	system.PrintSysInfo()

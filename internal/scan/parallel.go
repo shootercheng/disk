@@ -5,6 +5,7 @@ import (
 	"os"
 	"sync"
 
+	"github.com/shootercheng/disk/v3/internal/usage"
 	"github.com/shootercheng/disk/v3/pkg/constants"
 	"github.com/shootercheng/disk/v3/pkg/locales"
 	"github.com/shootercheng/disk/v3/pkg/system"
@@ -213,7 +214,7 @@ func (s *Scanner) emitParallelScanResult(result *parallelScanResult) {
 // ScanEntriesParallel returns the same entries and logical byte total as ScanEntries,
 // while limiting concurrent directory scans to parallelism workers.
 func ScanEntriesParallel(rootPath string, thresholdByte int64, parallelism int) ([]*ScanEntry, int64) {
-	s := NewScanner(thresholdByte, nil)
+	s := NewScanner(thresholdByte, nil, &usage.LogicalUsage{})
 	s.collect = true
 	total := s.ScanInputPathParallel(rootPath, parallelism)
 	return s.entries, total

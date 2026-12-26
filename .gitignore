@@ -1,5 +1,5 @@
 .vscode
-scan.txt
+*.txt
 *.exe
 bin
 advice.json

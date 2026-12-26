@@ -8,6 +8,7 @@ const (
 	SYSTEM_INFO_MSG_KEY                = "system_info_msg"
 	SCAN_READ_FOLDER_FAIL_KEY          = "scan_read_folder_fail"
 	SCAN_GET_FILE_INFO_FAIL_KEY        = "scan_get_file_info_fail"
+	SCAN_GET_FILE_SIZE_FAIL_KEY        = "scan_get_file_size_fail"
 	SCAN_WRITE_PATH_FAIL_KEY           = "scan_write_path_fail"
 	CLEAN_READ_RESULT_FAIL_KEY         = "clean_read_result_fail"
 	CLEAN_WRITE_DELETE_RESULT_FAIL_KEY = "clean_write_delete_result_fail"

@@ -2,6 +2,7 @@
     "system_info_msg": "Current system type:%s,file path separator:%s\n",
     "scan_read_folder_fail": "Failed to read folder %s: %s\n",
     "scan_get_file_info_fail": "Failed to get file info: %s: %s\n",
+    "scan_get_file_size_fail": "Failed to obtain the file size: %s: %s\n",
     "scan_write_path_fail": "Failed to write path %s to output file\n",
     "clean_read_result_fail": "Failed to read scan result file: %s: %s\n",
     "clean_write_delete_result_fail": "Failed to write delete result to file: %s: %s\n",

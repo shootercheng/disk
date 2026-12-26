@@ -3,6 +3,7 @@
 package usage
 
 import (
+	"errors"
 	"fmt"
 	"os"
 	"path/filepath"
@@ -24,11 +25,8 @@ func TestPhysicalSizeDirError(t *testing.T) {
 		t.Fatalf("Failed to get file info: %v", err)
 	}
 	size, err := usage.PhysicalSize(subDir, file)
-	if err == nil {
+	if !errors.Is(err, usage.ErrIsDir) {
 		t.Fatal("excepted dir error")
-	}
-	if err.Error() != "file is dir" {
-		t.Fatal("excepted error info 'file is dir'")
 	}
 	if size != 0 {
 		t.Fatal("excepted size 0")
