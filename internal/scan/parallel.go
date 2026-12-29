@@ -38,17 +38,24 @@ func NewParallelScanner(parallelism int, scanner *Scanner) *ParallelScanner {
 }
 
 func (p *ParallelScanner) Scan(path string) *ScanFileInfo {
-	// os.ReadDir => syscall openat getdents64
-	res, err := os.ReadDir(path)
-	if err != nil {
-		fmt.Printf("Failed read dir: %v", err)
-	}
-
-	fileList := []*ScanFileInfo{}
 	result := &ScanFileInfo{
 		path: path,
 	}
+	if p.isCancelled() {
+		return result
+	}
+	// os.ReadDir => syscall openat getdents64
+	res, err := os.ReadDir(path)
+	if err != nil {
+		p.emitLog("warn", fmt.Sprintf("Failed read dir: %v\n", err))
+		return result
+	}
+
+	fileList := []*ScanFileInfo{}
 	for _, file := range res {
+		if p.isCancelled() {
+			break
+		}
 		if file.Type()&os.ModeSymlink != 0 {
 			continue
 		}
@@ -65,11 +72,11 @@ func (p *ParallelScanner) Scan(path string) *ScanFileInfo {
 		}
 		fileList = append(fileList, scanFile)
 	}
-	if len(fileList) > 0 {
+	if len(fileList) > 0 && !p.isCancelled() {
 		dirFileSize := p.calFilesSize(fileList)
 		result.size += dirFileSize
 	}
-	if result.size >= p.thresholdByte {
+	if !p.isCancelled() && result.size >= p.thresholdByte {
 		entry := &ScanEntry{
 			Type:      constants.FILE_DIR,
 			Path:      path,
@@ -83,6 +90,9 @@ func (p *ParallelScanner) Scan(path string) *ScanFileInfo {
 func (p *ParallelScanner) calFilesSize(fileList []*ScanFileInfo) int64 {
 	var wg sync.WaitGroup
 	for _, scanFile := range fileList {
+		if p.isCancelled() {
+			break
+		}
 		p.semaphore <- struct{}{}
 		wg.Add(1)
 		go func(scanFile *ScanFileInfo) {
@@ -90,14 +100,17 @@ func (p *ParallelScanner) calFilesSize(fileList []*ScanFileInfo) int64 {
 			defer func() {
 				<-p.semaphore
 			}()
+			if p.isCancelled() {
+				return
+			}
 			// file.Info() => sycall newfstatat
 			fileInfo, err := scanFile.file.Info()
 			if err != nil {
-				fmt.Printf(locales.GetMsg(constants.SCAN_GET_FILE_INFO_FAIL_KEY), scanFile.path, err.Error())
+				p.emitLog("warn", fmt.Sprintf(locales.GetMsg(constants.SCAN_GET_FILE_INFO_FAIL_KEY), scanFile.path, err.Error()))
 			} else {
 				fileSize, err := p.sizeProvider.Size(scanFile.path, fileInfo)
 				if err != nil {
-					fmt.Printf(locales.GetMsg(constants.SCAN_GET_FILE_SIZE_FAIL_KEY), scanFile.path, err.Error())
+					p.emitLog("warn", fmt.Sprintf(locales.GetMsg(constants.SCAN_GET_FILE_SIZE_FAIL_KEY), scanFile.path, err.Error()))
 				}
 				scanFile.size = fileSize
 			}
