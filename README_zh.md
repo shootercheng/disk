@@ -71,10 +71,10 @@ flowchart TD
 
 | 模块 / 文件 | 职责说明 |
 | :--- | :--- |
-| `cmd/disk/main.go` | 主 CLI 入口：解析 `-m`/`-r`/`-o`/`-t`/`-j`/`-l`/`-a` 参数，加载语言包，分发 `scan` / `advisor` / `clean` 任务，读取 `LLM_*` 环境变量，并通过 `signal.NotifyContext` 监听 `SIGINT`、`SIGTERM` |
+| `cmd/disk/main.go` | 主 CLI 入口：解析 `-m`/`-r`/`-o`/`-t`/`-j`/`-u`/`-l`/`-a` 参数，加载语言包，分发 `scan` / `advisor` / `clean` 任务，读取 `LLM_*` 环境变量，并通过 `signal.NotifyContext` 监听 `SIGINT`、`SIGTERM` |
 | `cmd/disk-tools/main.go` | 工具 CLI 入口：输出 OpenAI 工具定义 JSON（`-m=info`），或执行 `disk_scan` / `disk_delete` 调用（`-m=call`），支持 `-allow-root` 限制操作目录 |
 | `internal/scan/disk_scan.go` | 递归扫描核心：跳过符号链接，后序汇总目录大小，将达到阈值的条目写入输出文件，提供 `ConvertUnit` 单位转换与 `ScanEntries` 结构化结果接口 |
-| `internal/scan/parallel.go` | 可选的有界并行扫描器；保留原扫描器的逻辑大小统计和输出顺序 |
+| `internal/scan/parallel.go` | 有界并行扫描器，与串行扫描器一样跳过符号链接 |
 | `internal/advisor/advisor.go` | AI 清理建议核心：解析 `scan.txt` 中未删除条目并绑定 `id`，在请求前通过 `IsProtectedPath` 本地拦截敏感路径为 `keep`/`high`，并发分批请求并重试 `/chat/completions` 接口，按 `id` 回填原路径，并提供 `advice.json` 原子写入与加载 |
 | `internal/clean/disk_clean.go` | 交互式清理核心：`Cleaner` 通过独立 goroutine 读取标准输入并结合 `select` 响应退出信号或通道关闭（`EOF`）；支持 `SetAdviceMap`；先删文件再删空目录，回写 `{deleted}` 标记，并通过返回布尔值交由上层控制退出 |
 | `internal/tools/tools.go` | 统一维护工具 JSON Schema（`ToolDef`、`OpenAITool`、`MCPTool`）及 `Executor`，实现 `disk_scan` 与 `disk_delete`（含 `AllowRoot` 校验、敏感路径保护、非空目录检查与默认 `dry_run=true`） |
@@ -110,6 +110,7 @@ flowchart TD
 | `-o` | `string` | `scan.txt` | 扫描结果输出/读取文件路径（扫描模式下若传入目录，则默认使用其下的 `scan.txt`） |
 | `-t` | `int64` | `1073741824` | 文件/文件夹大小阈值，单位为字节（默认 1 GB） |
 | `-j` | `int` | `1` | 并行扫描的最大 worker 数；`1` 时使用原有扫描器 |
+| `-u` | `string` | `logical` | 扫描阈值和结果使用的大小。`logical` 按文件长度计算，`physical` 按实际占用空间计算 |
 | `-l` | `string` | `en` | 输出语言环境（`en` 或 `zh`） |
 | `-a` | `string` | `""` | AI 建议 JSON 文件路径（`advisor` 模式下留空时默认写入 `advice.json`；`clean` 模式下指定该参数会在每次确认前展示对应 AI 建议） |
 
@@ -135,7 +136,7 @@ flowchart TD
 | `LLM_MODEL` | `gpt-4o-mini` | 请求使用的模型名称 |
 | `LLM_REQUEST_BATCH` | `50` | 每次 API 请求打包的待处理条目数量 |
 | `LLM_REQUEST_CONCURRENCY` | `5` | 并发请求 LLM 批次的最大数量 |
-| `LLM_REQUEST_RETRY` | `3` | 单个批次请求失败时的最大重试次数 |
+| `LLM_REQUEST_RETRY` | `3` | 每个批次的最大请求次数（含首次请求）。若有批次在用尽所有尝试后仍未成功，程序会报告失败批次数并以状态码 1 退出，已有的建议文件保持不变。 |
 
 ## 安装与运行
 
@@ -228,6 +229,14 @@ disk -r=/path/to/ROOT -t=5 -o=scan.txt -l=zh
 [Folder]:/path/to/ROOT,51B
 ```
 
+要查找实际占用至少 1 GiB 磁盘空间的文件和文件夹，可以使用物理占用模式。稀疏文件的逻辑长度可能超过阈值，但实际占用空间可能低于阈值。
+
+```bash
+disk -r=/path/to/ROOT -u=physical -t=1073741824 -o=physical.txt -l=zh
+```
+
+Unix 下按已分配块数乘以 512 字节计算，无法获取系统 stat 记录时回退到文件长度。Windows 下调用 `GetCompressedFileSizeW`，可反映压缩文件和稀疏文件的实际占用。
+
 ### 步骤 2：生成 AI 清理建议（可选）
 
 配置 OpenAI 兼容 API 的环境变量后，针对 `scan.txt` 中尚未标记 `{deleted}` 的条目运行 `advisor` 模式（受保护路径会直接本地标记为 `keep` / `high`，不会发送至 LLM）：
@@ -242,6 +251,8 @@ export LLM_REQUEST_RETRY=3
 
 disk -m=advisor -o=scan.txt -a=advice.json -l=zh
 ```
+
+AI 建议模式不再输出每次请求的调试计时信息，重试提示仍保留在标准输出。
 
 生成的 `advice.json` 示例内容如下（包含绑定条目的 `id` 字段）：
 

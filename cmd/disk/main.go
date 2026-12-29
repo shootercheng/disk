@@ -219,7 +219,7 @@ func getEnvOrDefault(envKey string, defaultVal int) (int, error) {
 		result, err = strconv.Atoi(envVal)
 		if err != nil {
 			fmt.Printf("Failed to parse %s env %s: %v, use default val %d\n", envKey, envVal, err, defaultVal)
-			return result, err
+			return defaultVal, err
 		}
 	}
 	return result, nil

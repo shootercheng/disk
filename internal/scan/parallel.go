@@ -49,6 +49,9 @@ func (p *ParallelScanner) Scan(path string) *ScanFileInfo {
 		path: path,
 	}
 	for _, file := range res {
+		if file.Type()&os.ModeSymlink != 0 {
+			continue
+		}
 		fileName := file.Name()
 		filePath := path + system.FileSeparator + fileName
 		if file.IsDir() {

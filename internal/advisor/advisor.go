@@ -40,7 +40,7 @@ const (
 		1. Caches, temp files, installer leftovers, and old logs are usually action="delete", risk="low".
 		2. Unknown files, backups, or VM images should be action="review", risk="medium".
 		3. Source code, documents, configs, databases, keys, and system files must be action="keep", risk="high".
-		4. Return only a JSON array where each element has path, action, risk, and a short reason.
+		4. Return only a JSON array where each element has id, path, action, risk, and a short reason. Copy the id string verbatim from the corresponding input item.
 	Response example:
 		%s
 	`
@@ -49,7 +49,7 @@ const (
 		1. 缓存、临时文件、安装包残留、旧日志通常标为 action="delete"、risk="low"。
 		2. 不确定用途的文件、备份、虚拟机镜像标为 action="review"、risk="medium"。
 		3. 源码、文档、配置、数据库、密钥、系统文件一律标为 action="keep"、risk="high"。
-		4. 仅返回 JSON 数组，每项包含 path、action、risk、reason 四个字段，reason 使用简短中文。
+		4. 仅返回 JSON 数组，每项包含 id、path、action、risk、reason 五个字段。必须原样复制对应输入项的 id 字符串，reason 使用简短中文。
 	响应示例:
 		%s
 	`
@@ -57,7 +57,7 @@ const (
 		[
 			{"id":"1","path":"/tmp/app.cache","action":"delete","risk":"low","reason":"cache"},
 			{"id":"2","path":"/backup/","action":"review","risk":"medium","reason":"backup"},
-			{"id":"3","path":"/etc/","action":"keep","risk":"high","reason":"system path"},
+			{"id":"3","path":"/etc/","action":"keep","risk":"high","reason":"system path"}
 		]
 	`
 )
@@ -177,6 +177,7 @@ func IsProtectedPath(p string) bool {
 }
 
 // Advise returns cleanup suggestions for all entries, batching API calls.
+// If a batch exhausts its attempts, Advise returns an error and no partial results.
 func (a *Advisor) Advise(entries []ScanEntry) ([]Advice, error) {
 	if len(entries) == 0 {
 		return nil, nil
@@ -205,8 +206,10 @@ func (a *Advisor) Advise(entries []ScanEntry) ([]Advice, error) {
 	maxConcurrency := make(chan struct{}, a.cfg.ConcurrencySize)
 	var wg sync.WaitGroup
 	var mu sync.Mutex
+	var totalBatches, failedBatches int
 	toRequestLen := len(requestEntries)
 	for start := 0; start < toRequestLen; start += a.cfg.BatchSize {
+		totalBatches++
 		end := min(start+a.cfg.BatchSize, toRequestLen)
 		wg.Add(1)
 		maxConcurrency <- struct{}{}
@@ -230,12 +233,19 @@ func (a *Advisor) Advise(entries []ScanEntry) ([]Advice, error) {
 					batchAdvice[i].Path = entry.Path
 				}
 			}
-			defer mu.Unlock()
 			mu.Lock()
+			defer mu.Unlock()
+			if err != nil {
+				failedBatches++
+				return
+			}
 			results = append(results, batchAdvice...)
 		}()
 	}
 	wg.Wait()
+	if failedBatches > 0 {
+		return nil, fmt.Errorf("%d of %d advisor batches failed after %d attempts each", failedBatches, totalBatches, a.cfg.MaxRetry)
+	}
 	return results, nil
 }
 
@@ -288,10 +298,7 @@ func (a *Advisor) adviseBatch(batch []ScanEntry) ([]Advice, error) {
 		req.Header.Set("Authorization", "Bearer "+a.cfg.APIKey)
 	}
 
-	start := time.Now()
-	fmt.Println("request start time:", start)
 	resp, err := a.client.Do(req)
-	fmt.Println("request llm time:", time.Since(start))
 	if err != nil {
 		return nil, err
 	}

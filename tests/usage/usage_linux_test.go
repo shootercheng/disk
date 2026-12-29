@@ -1,4 +1,4 @@
-//go:build !windows
+//go:build linux
 
 package usage
 
@@ -39,7 +39,11 @@ func getBlockSize(path string) (uint64, error) {
 	if err := syscall.Statfs(path, &stat); err != nil {
 		return 0, err
 	}
-	return allocationUnit(&stat), nil
+	// 优先使用 Frsize (Linux 的实际分配单位)，回退到 Bsize (macOS/Darwin)
+	if uint64(stat.Frsize) != 0 {
+		return uint64(stat.Frsize), nil
+	}
+	return uint64(stat.Bsize), nil
 }
 
 func TestBlockSize(t *testing.T) {

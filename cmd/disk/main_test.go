@@ -54,3 +54,19 @@ func TestModeCLI(t *testing.T) {
 		}
 	}
 }
+
+func TestGetEnvOrDefault(t *testing.T) {
+	t.Run("malformed", func(t *testing.T) {
+		const envKey = "TEST_DISK_ENV_MALFORMED"
+		const defaultVal = 50
+		t.Setenv(envKey, "abc")
+
+		got, err := getEnvOrDefault(envKey, defaultVal)
+		if err == nil {
+			t.Fatalf("getEnvOrDefault(%q, %d) expected non-nil error, got nil", envKey, defaultVal)
+		}
+		if got != defaultVal {
+			t.Errorf("getEnvOrDefault(%q, %d) = %d, want %d", envKey, defaultVal, got, defaultVal)
+		}
+	})
+}

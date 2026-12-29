@@ -71,10 +71,10 @@ flowchart TD
 
 | Module / File | Responsibility |
 | :--- | :--- |
-| `cmd/disk/main.go` | Main CLI entry point: parses `-m`/`-r`/`-o`/`-t`/`-j`/`-l`/`-a`, loads locales, dispatches `scan` / `advisor` / `clean`, reads `LLM_*` environment variables, and binds `SIGINT`/`SIGTERM` via `signal.NotifyContext` |
+| `cmd/disk/main.go` | Main CLI entry point: parses `-m`/`-r`/`-o`/`-t`/`-j`/`-u`/`-l`/`-a`, loads locales, dispatches `scan` / `advisor` / `clean`, reads `LLM_*` environment variables, and binds `SIGINT`/`SIGTERM` via `signal.NotifyContext` |
 | `cmd/disk-tools/main.go` | Tooling CLI entry point: exports OpenAI tool schemas (`-m=info`) and executes `disk_scan` / `disk_delete` calls (`-m=call`) with optional `-allow-root` restriction |
 | `internal/scan/disk_scan.go` | Recursive scanner: skips symlinks, aggregates directory sizes in post-order, writes matching entries to the output file, formats units via `ConvertUnit`, and provides `ScanEntries` for structured in-memory results |
-| `internal/scan/parallel.go` | Optional bounded parallel scanner; preserves the original scanner's logical-size accounting and output order |
+| `internal/scan/parallel.go` | Bounded parallel scanner that skips symbolic links like the serial scanner |
 | `internal/advisor/advisor.go` | AI advisor: parses pending entries from `scan.txt`, assigns entry `id`s, short-circuits `IsProtectedPath` entries locally as `keep`/`high`, dispatches concurrent batched requests with retries to `/chat/completions`, maps responses back by `id`, and atomically saves/loads `advice.json` |
 | `internal/clean/disk_clean.go` | Interactive cleaner: `Cleaner` reads stdin in a dedicated goroutine, uses `select` to react to cancellation signals or channel close (`EOF`), supports `SetAdviceMap`, removes files before empty folders, writes back `{deleted}` markers, and returns control cleanly instead of calling `os.Exit` directly |
 | `internal/tools/tools.go` | Shared JSON Schema definitions (`ToolDef`, `OpenAITool`, `MCPTool`) and `Executor` implementing `disk_scan` and `disk_delete` with `AllowRoot` sandboxing, protected-path checks, empty-dir checks, and `dry_run` (default `true`) |
@@ -110,6 +110,7 @@ flowchart TD
 | `-o` | `string` | `scan.txt` | Scan result output/input file path (if a directory is passed in `scan` mode, `scan.txt` is used inside it) |
 | `-t` | `int64` | `1073741824` | File/folder size threshold in bytes (default: 1 GB) |
 | `-j` | `int` | `1` | Maximum number of parallel scan workers; `1` keeps the original scanner |
+| `-u` | `string` | `logical` | Size used for scan thresholds and results: `logical` (file length) or `physical` (allocated space) |
 | `-l` | `string` | `en` | Output language environment (`en` or `zh`) |
 | `-a` | `string` | `""` | AI advice JSON file path (in `advisor` mode, defaults to `advice.json` if omitted; in `clean` mode, optionally loads advice from this file to display hints before each prompt) |
 
@@ -135,7 +136,7 @@ Used only when running `disk -m=advisor`:
 | `LLM_MODEL` | `gpt-4o-mini` | Model name passed in the chat completion request |
 | `LLM_REQUEST_BATCH` | `50` | Number of pending scan entries sent per API request |
 | `LLM_REQUEST_CONCURRENCY` | `5` | Maximum number of concurrent batch requests sent to the LLM |
-| `LLM_REQUEST_RETRY` | `3` | Maximum retry attempts per batch when an LLM request fails |
+| `LLM_REQUEST_RETRY` | `3` | Maximum attempts per batch, including the first request. If any batch exhausts its attempts, the advisor reports how many batches failed, exits with status 1 and leaves any existing advice file unchanged. |
 
 
 ## Installation & Running
@@ -229,6 +230,14 @@ The tool removes any existing output file at `-o` before scanning, then writes m
 [Folder]:/path/to/ROOT,51B
 ```
 
+To find files and folders using at least 1 GiB of disk space, select physical usage. A sparse file can exceed the threshold in logical mode but fall below it in physical mode.
+
+```bash
+disk -r=/path/to/ROOT -u=physical -t=1073741824 -o=physical.txt
+```
+
+On Unix the scanner counts allocated 512-byte blocks and falls back to file length if the system stat record is unavailable. On Windows it calls `GetCompressedFileSizeW`, which accounts for compression and sparse files.
+
 ### Step 2: Generate AI Cleanup Suggestions (Optional)
 
 Configure your OpenAI-compatible API environment variables and run `advisor` mode against `scan.txt` (entries already prefixed with `{deleted}` are skipped; protected paths are marked locally without calling the LLM):
@@ -243,6 +252,8 @@ export LLM_REQUEST_RETRY=3
 
 disk -m=advisor -o=scan.txt -a=advice.json -l=en
 ```
+
+The advisor does not print per-request timing diagnostics; retry notices remain on stdout.
 
 The generated `advice.json` contains an array of recommendations with `id` bound to each entry:
 
