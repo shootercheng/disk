@@ -2,9 +2,12 @@ package tools
 
 import (
 	"encoding/json"
+	"errors"
 	"os"
 	"path/filepath"
+	"runtime"
 	"strings"
+	"syscall"
 	"testing"
 
 	"github.com/shootercheng/disk/v3/internal/tools"
@@ -51,8 +54,12 @@ func TestExecutorScanAndDeleteSafety(t *testing.T) {
 	}
 
 	// Default dry_run must be true and must not remove the file.
+	protected := filepath.Join(root, ".ssh")
+	if err := os.Mkdir(protected, 0700); err != nil {
+		t.Fatal(err)
+	}
 	delDryArgs, _ := json.Marshal(map[string]any{
-		"paths": []string{targetFile, subDir, filepath.Join(root, ".ssh", "id_rsa"), "/etc/passwd"},
+		"paths": []string{targetFile, subDir, protected, t.TempDir(), filepath.Join(root, "missing")},
 	})
 	rawDryRes, err := exec.Execute(tools.ToolDiskDelete, delDryArgs)
 	if err != nil {
@@ -60,7 +67,8 @@ func TestExecutorScanAndDeleteSafety(t *testing.T) {
 	}
 	dryStr := string(mustMarshal(t, rawDryRes))
 	if !strings.Contains(dryStr, "would_delete") || !strings.Contains(dryStr, "skipped_non_empty") ||
-		!strings.Contains(dryStr, "skipped_protected") || !strings.Contains(dryStr, "skipped_outside_root") {
+		!strings.Contains(dryStr, "skipped_protected") || !strings.Contains(dryStr, "skipped_outside_root") ||
+		!strings.Contains(dryStr, "not_found") {
 		t.Fatalf("unexpected dry-run statuses: %s", dryStr)
 	}
 	if _, err := os.Stat(targetFile); err != nil {
@@ -82,6 +90,86 @@ func TestExecutorScanAndDeleteSafety(t *testing.T) {
 	if _, err := os.Stat(targetFile); !os.IsNotExist(err) {
 		t.Fatalf("file should have been deleted")
 	}
+}
+
+func TestExecutorAllowRoot(t *testing.T) {
+	base := t.TempDir()
+	root := filepath.Join(base, "allowed")
+	inside := filepath.Join(root, "sub")
+	outside := filepath.Join(base, "allowed-other")
+	for _, dir := range []string{inside, outside} {
+		if err := os.MkdirAll(dir, 0755); err != nil {
+			t.Fatal(err)
+		}
+	}
+
+	scan := func(t *testing.T, allowRoot, target string, wantAllowed bool) {
+		t.Helper()
+		args := mustMarshal(t, map[string]string{"root_path": target})
+		_, err := tools.NewExecutor(allowRoot).Execute(tools.ToolDiskScan, args)
+		if wantAllowed {
+			if err != nil {
+				t.Fatalf("scan %q under %q: %v", target, allowRoot, err)
+			}
+		} else if err == nil || !strings.Contains(err.Error(), "outside allow_root") {
+			t.Fatalf("expected %q outside %q, got %v", target, allowRoot, err)
+		}
+	}
+	scan(t, root, inside, true)
+	scan(t, root, outside, false)
+	t.Run("relative paths", func(t *testing.T) {
+		t.Chdir(base)
+		scan(t, "allowed", inside, true)
+		scan(t, root, "allowed-other", false)
+	})
+	if runtime.GOOS == "windows" {
+		t.Run("Windows case", func(t *testing.T) {
+			scan(t, filepath.Join(base, "ALLOWED"), inside, true)
+		})
+	}
+
+	t.Run("unresolvable root", func(t *testing.T) {
+		args := mustMarshal(t, map[string]string{"root_path": inside})
+		_, err := tools.NewExecutor(filepath.Join(base, "missing")).Execute(tools.ToolDiskScan, args)
+		if !errors.Is(err, os.ErrNotExist) {
+			t.Fatalf("expected missing allow_root error, got %v", err)
+		}
+	})
+
+	t.Run("symlinks", func(t *testing.T) {
+		link := filepath.Join(root, "link")
+		if err := os.Symlink(outside, link); err != nil {
+			const privilegeNotHeld = syscall.Errno(1314) // Windows ERROR_PRIVILEGE_NOT_HELD
+			if runtime.GOOS == "windows" && (errors.Is(err, os.ErrPermission) || errors.Is(err, privilegeNotHeld)) {
+				t.Skipf("cannot create symlinks: %v", err)
+			}
+			t.Fatal(err)
+		}
+		scan(t, root, link, false)
+		scan(t, link, outside, true)
+		if runtime.GOOS != "windows" {
+			// Keep .. intact so the filesystem evaluates it after the link.
+			scan(t, root, link+"/..", false)
+		}
+
+		if err := os.WriteFile(filepath.Join(outside, "file"), nil, 0600); err != nil {
+			t.Fatal(err)
+		}
+		outsideLink := filepath.Join(outside, "back")
+		if err := os.Symlink(inside, outsideLink); err != nil {
+			t.Fatal(err)
+		}
+		for _, path := range []string{filepath.Join(link, "file"), outsideLink} {
+			args := mustMarshal(t, map[string][]string{"paths": {path}})
+			result, err := tools.NewExecutor(root).Execute(tools.ToolDiskDelete, args)
+			if err != nil {
+				t.Fatal(err)
+			}
+			if got := string(mustMarshal(t, result)); !strings.Contains(got, `"skipped_outside_root"`) {
+				t.Errorf("expected delete of %q to be blocked, got %s", path, got)
+			}
+		}
+	})
 }
 
 func mustMarshal(t *testing.T, v any) []byte {

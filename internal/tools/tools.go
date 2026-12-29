@@ -154,19 +154,45 @@ func (e *Executor) withinAllowRoot(target string) (bool, error) {
 	if e.AllowRoot == "" {
 		return true, nil
 	}
-	absRoot, err := filepath.Abs(e.AllowRoot)
+	root, err := resolvePath(e.AllowRoot)
+	if err != nil {
+		return false, fmt.Errorf("cannot resolve allow_root %s: %w", e.AllowRoot, err)
+	}
+	resolved, err := resolvePath(target)
 	if err != nil {
 		return false, err
 	}
-	absTarget, err := filepath.Abs(target)
+	// Rel compares path components case-insensitively on Windows.
+	rel, err := filepath.Rel(root, resolved)
 	if err != nil {
 		return false, err
 	}
-	rel, err := filepath.Rel(absRoot, absTarget)
+	return filepath.IsLocal(rel), nil
+}
+
+func (e *Executor) withinDeleteRoot(path string) (bool, error) {
+	allowed, err := e.withinAllowRoot(path)
+	if err != nil || !allowed || e.AllowRoot == "" {
+		return allowed, err
+	}
+	// Remove unlinks a final symlink itself, so its directory must also be
+	// inside the sandbox even when its destination is allowed.
+	info, err := os.Lstat(path)
 	if err != nil {
 		return false, err
 	}
-	return rel == "." || (!strings.HasPrefix(rel, ".."+string(os.PathSeparator)) && rel != ".."), nil
+	if info.Mode()&os.ModeSymlink != 0 {
+		dir, _ := filepath.Split(path)
+		return e.withinAllowRoot(dir)
+	}
+	return true, nil
+}
+
+func deletePathError(path string, err error) deleteItemResult {
+	if os.IsNotExist(err) {
+		return deleteItemResult{Path: path, Status: "not_found"}
+	}
+	return deleteItemResult{Path: path, Status: "error", Error: err.Error()}
 }
 
 // Execute runs the named tool with JSON-encoded arguments and returns a JSON-serializable result.
@@ -182,7 +208,7 @@ func (e *Executor) Execute(name string, rawArgs json.RawMessage) (any, error) {
 		}
 		allowed, err := e.withinAllowRoot(args.RootPath)
 		if err != nil {
-			return nil, err
+			return nil, fmt.Errorf("cannot access root_path %s: %w", args.RootPath, err)
 		}
 		if !allowed {
 			return nil, fmt.Errorf("root_path %s is outside allow_root %s", args.RootPath, e.AllowRoot)
@@ -232,9 +258,9 @@ func (e *Executor) Execute(name string, rawArgs json.RawMessage) (any, error) {
 			if strings.TrimSpace(p) == "" {
 				continue
 			}
-			allowed, err := e.withinAllowRoot(p)
+			allowed, err := e.withinDeleteRoot(p)
 			if err != nil {
-				results = append(results, deleteItemResult{Path: p, Status: "error", Error: err.Error()})
+				results = append(results, deletePathError(p, err))
 				continue
 			}
 			if !allowed {
@@ -247,11 +273,7 @@ func (e *Executor) Execute(name string, rawArgs json.RawMessage) (any, error) {
 			}
 			info, err := os.Stat(p)
 			if err != nil {
-				if os.IsNotExist(err) {
-					results = append(results, deleteItemResult{Path: p, Status: "not_found"})
-				} else {
-					results = append(results, deleteItemResult{Path: p, Status: "error", Error: err.Error()})
-				}
+				results = append(results, deletePathError(p, err))
 				continue
 			}
 			if info.IsDir() {
