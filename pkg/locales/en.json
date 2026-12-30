@@ -7,6 +7,7 @@
     "clean_read_result_fail": "Failed to read scan result file: %s: %s\n",
     "clean_write_delete_result_fail": "Failed to write delete result to file: %s: %s\n",
     "clean_confirm_delete": "Confirm delete %s: %s? Y(yes) N(no) Q(quit): ",
+    "clean_protected_path": "Protected path: %s, skipped\n",
     "clean_delete_fail": "Delete %s: %s failed: %s\n",
     "clean_delete_success": "Delete %s: %s successful\n",
     "clean_unknown_command": "Unknown command, please follow the prompt",

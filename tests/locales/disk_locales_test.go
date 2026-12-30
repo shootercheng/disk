@@ -35,6 +35,7 @@ func TestAllLocaleKeys(t *testing.T) {
 		"clean_read_result_fail",
 		"clean_write_delete_result_fail",
 		"clean_confirm_delete",
+		constants.CLEAN_PROTECTED_PATH_KEY,
 		"clean_delete_fail",
 		"clean_delete_success",
 		"clean_unknown_command",
