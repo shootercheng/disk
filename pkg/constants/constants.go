@@ -13,6 +13,7 @@ const (
 	CLEAN_READ_RESULT_FAIL_KEY         = "clean_read_result_fail"
 	CLEAN_WRITE_DELETE_RESULT_FAIL_KEY = "clean_write_delete_result_fail"
 	CLEAN_CONFIRM_DELETE_KEY           = "clean_confirm_delete"
+	CLEAN_PROTECTED_PATH_KEY           = "clean_protected_path"
 	CLEAN_DELETE_FAIL_KEY              = "clean_delete_fail"
 	CLEAN_DELETE_SUCCESS_KEY           = "clean_delete_success"
 	CLEAN_UNKNOWN_COMMAND_KEY          = "clean_unknown_command"

@@ -9,6 +9,7 @@ import (
 	"testing"
 	"time"
 
+	"github.com/shootercheng/disk/v3/internal/advisor"
 	"github.com/shootercheng/disk/v3/internal/clean"
 	"github.com/shootercheng/disk/v3/pkg/constants"
 	"github.com/shootercheng/disk/v3/pkg/locales"
@@ -301,4 +302,67 @@ func TestCleanFileUnknownCommandRetry(t *testing.T) {
 
 	lines := readScanLines(t, scanPath)
 	assertLine(t, lines, 0, constants.DELETE_FLAG+scanLine(constants.FILE, fileA, "10B"))
+}
+
+func TestCleanFileRefusesProtectedPaths(t *testing.T) {
+	for _, tc := range []struct {
+		name       string
+		withAdvice bool
+	}{
+		{name: "without advice"},
+		{name: "with delete advice", withAdvice: true},
+	} {
+		t.Run(tc.name, func(t *testing.T) {
+			dir := t.TempDir()
+			protectedFile := filepath.Join(dir, ".ssh", "synthetic.txt")
+			protectedDir := filepath.Join(dir, ".gnupg")
+			missingProtected := filepath.Join(dir, ".git", "missing.txt")
+			ordinaryFile := filepath.Join(dir, "ordinary.txt")
+			keptFile := filepath.Join(dir, "keep.txt")
+			ordinaryDir := filepath.Join(dir, "empty")
+			writeFileOfSize(t, protectedFile, 10)
+			writeFileOfSize(t, ordinaryFile, 10)
+			writeFileOfSize(t, keptFile, 10)
+			for _, path := range []string{protectedDir, ordinaryDir} {
+				if err := os.Mkdir(path, 0755); err != nil {
+					t.Fatal(err)
+				}
+			}
+
+			scanPath := filepath.Join(dir, "scan.txt")
+			original := []string{
+				scanLine(constants.FILE, protectedFile, "10B"),
+				scanLine(constants.FILE, keptFile, "10B"),
+				scanLine(constants.FILE, ordinaryFile, "10B"),
+				scanLine(constants.FILE, missingProtected, "10B"),
+				scanLine(constants.FILE_DIR, protectedDir, "1GB"),
+				scanLine(constants.FILE_DIR, ordinaryDir, "1GB"),
+			}
+			writeScanFile(t, scanPath, original)
+			// Piped answers still map to the same entries, including protected ones.
+			restore := mockStdin(t, "Y\nN\nY\nY\nY\nY\n", true)
+			defer restore()
+
+			c := clean.NewCleaner(scanPath, context.Background())
+			if tc.withAdvice {
+				c.SetAdviceMap(map[string]advisor.Advice{
+					protectedFile: {Action: advisor.ActionDelete, Risk: advisor.RiskLow},
+					protectedDir:  {Action: advisor.ActionDelete, Risk: advisor.RiskLow},
+				})
+			}
+			runCleanWithTimeout(t, c)
+			assertExist(t, protectedFile)
+			assertExist(t, protectedDir)
+			assertExist(t, keptFile)
+			assertNotExist(t, ordinaryFile)
+			assertNotExist(t, ordinaryDir)
+			lines := readScanLines(t, scanPath)
+			assertLine(t, lines, 0, original[0])
+			assertLine(t, lines, 1, original[1])
+			assertLine(t, lines, 2, constants.DELETE_FLAG+original[2])
+			assertLine(t, lines, 3, original[3])
+			assertLine(t, lines, 4, original[4])
+			assertLine(t, lines, 5, constants.DELETE_FLAG+original[5])
+		})
+	}
 }

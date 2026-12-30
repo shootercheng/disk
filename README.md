@@ -93,7 +93,7 @@ flowchart TD
 5. **Safety by default**
    * Skips symlinks (`os.ModeSymlink`) to avoid infinite loops or unintended cross-directory traversal.
    * Checks `os.ReadDir` before deleting any folder and refuses to remove non-empty directories.
-   * Applies hard-coded `IsProtectedPath` guardrails in `internal/advisor` (skipping LLM requests for protected paths and returning `keep` / `high`) and in `internal/tools` (`skipped_protected`).
+   * Applies hard-coded `IsProtectedPath` guardrails in `internal/advisor` (skipping LLM requests for protected paths and returning `keep` / `high`), in `internal/clean` (refusing deletion), and in `internal/tools` (`skipped_protected`).
    * In `disk-tools`, `disk_delete` defaults `dry_run` to `true` and supports `-allow-root` sandboxing.
    * Prints help and exits with code `1` when invoked with no arguments; validation errors in `scan` and `clean` write to `stderr` and exit with code `1`.
 6. **Non-blocking interactive input & clean exit handling** Stdin reading runs in a separate goroutine feeding `inputCh` (closing it cleanly on return), while the main loop waits on `select` across `c.ctx.Done()` and `c.inputCh`. `deleteFIleOrDir` returns a `bool` so `Cleaner` exits cleanly without calling `os.Exit` deep inside internal packages.
@@ -298,7 +298,7 @@ When an entry matches a path in `advice.json`, the prompt displays:
 
 Interactive commands (case-insensitive):
 
-* `Y`: Delete the file or empty folder (marks entry as `{deleted}`).
+* `Y`: Delete the file or empty folder (marks entry as `{deleted}`). Protected paths are refused and left unmarked, regardless of AI advice.
 * `N`: Skip the entry.
 * `Q`: Save current `{deleted}` progress and exit immediately.
 

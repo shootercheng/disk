@@ -93,7 +93,7 @@ flowchart TD
 5. **安全优先**
    * 扫描时显式跳过符号链接（`os.ModeSymlink`），防止循环引用或误跟到其他分区/目录。
    * 删除目录前调用 `os.ReadDir` 检查目录是否为空，非空目录拒绝删除，防止递归误删未确认的文件。
-   * `internal/advisor` 在发送 LLM 请求前通过 `IsProtectedPath` 拦截系统与敏感路径并直接返回 `keep` / `high`；`internal/tools` 中对敏感路径返回 `skipped_protected`。
+   * `internal/advisor` 在发送 LLM 请求前通过 `IsProtectedPath` 拦截系统与敏感路径并直接返回 `keep` / `high`；`internal/clean` 拒绝删除受保护的路径；`internal/tools` 中对敏感路径返回 `skipped_protected`。
    * `disk-tools` 的 `disk_delete` 默认 `dry_run=true`，并支持通过 `-allow-root` 限定操作根目录。
    * 无参数运行时输出帮助并退出码 `1`；`scan` 与 `clean` 阶段的参数校验错误统一输出到 `stderr` 并以退出码 `1` 退出。
 6. **非阻塞交互与规范退出** `Cleaner` 将标准输入读取放在独立 goroutine 中并在退出时 `close(c.inputCh)`，主循环使用 `select` 同时监听 `c.ctx.Done()` 与用户输入通道 `c.inputCh`，避免控制台输入阻塞或 EOF 死循环。`deleteFIleOrDir` 通过返回布尔值结束循环，不在 `internal` 包内直接调用 `os.Exit`。
@@ -297,7 +297,7 @@ disk -m=clean -o=scan.txt -a=advice.json -l=zh
 
 交互指令（不区分大小写）：
 
-* `Y`：确认删除当前文件或空文件夹，并在结果文件中标记为 `{deleted}`。
+* `Y`：确认删除当前文件或空文件夹，并在结果文件中标记为 `{deleted}`。受保护的路径一律拒绝删除并保留原有记录，不受 AI 建议影响。
 * `N`：跳过当前条目。
 * `Q`：保存当前的 `{deleted}` 删除进度并立即退出程序。
 

@@ -114,6 +114,12 @@ func (c *Cleaner) deleteFIleOrDir(lines []string, indexMap map[int]string, delTy
 			userInput = strings.ToUpper(strings.Trim(userInput, " "))
 			switch userInput {
 			case "Y":
+				// Use the same hard-coded guardrail as the advisor and tools.
+				// Keep the entry pending even if advice says delete or it is missing.
+				if advisor.IsProtectedPath(filePath) {
+					fmt.Printf(locales.GetMsg(constants.CLEAN_PROTECTED_PATH_KEY), filePath)
+					continue
+				}
 				_, err := os.Stat(filePath)
 				if err != nil {
 					if os.IsNotExist(err) {
