@@ -336,6 +336,8 @@ Use `bin/go-disk-tools` to expose structured schemas or run tool calls from an a
 ./bin/go-disk-tools -m=call -tool=disk_delete -allow-root=/path/to/ROOT -args='{"paths":["/path/to/ROOT/dir1/1.txt"],"dry_run":false}'
 ```
 
+`disk_scan` writes a single JSON result to stdout. Scan diagnostics go to stderr. Use `go-disk -m=scan` to see matching entries as the scan runs.
+
 Possible per-item statuses returned by `disk_delete`: `deleted`, `would_delete`, `skipped_protected`, `skipped_outside_root`, `skipped_non_empty`, `not_found`, and `error`.
 
 ## Local Debugging & Development (VS Code)

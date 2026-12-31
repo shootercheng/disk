@@ -45,9 +45,14 @@ func (s *Scanner) ScanInputPath(path string) int64 {
 }
 
 func (s *Scanner) ScanFileByPath(path string) int64 {
+	diagnostics := os.Stdout
+	if s.collect {
+		// Keep stdout available for the tool's JSON result.
+		diagnostics = os.Stderr
+	}
 	res, err := os.ReadDir(path)
 	if err != nil {
-		fmt.Printf(locales.GetMsg(constants.SCAN_READ_FOLDER_FAIL_KEY), path, err.Error())
+		fmt.Fprintf(diagnostics, locales.GetMsg(constants.SCAN_READ_FOLDER_FAIL_KEY), path, err.Error())
 		return 0
 	}
 
@@ -73,11 +78,11 @@ func (s *Scanner) ScanFileByPath(path string) int64 {
 		filePath := path + system.FileSeparator + file.Name()
 		fileInfo, err := file.Info()
 		if err != nil {
-			fmt.Printf(locales.GetMsg(constants.SCAN_GET_FILE_INFO_FAIL_KEY), filePath, err.Error())
+			fmt.Fprintf(diagnostics, locales.GetMsg(constants.SCAN_GET_FILE_INFO_FAIL_KEY), filePath, err.Error())
 		} else {
 			fileSize, err := s.sizeProvider.Size(filePath, fileInfo)
 			if err != nil {
-				fmt.Printf(locales.GetMsg(constants.SCAN_GET_FILE_SIZE_FAIL_KEY), filePath, err.Error())
+				fmt.Fprintf(diagnostics, locales.GetMsg(constants.SCAN_GET_FILE_SIZE_FAIL_KEY), filePath, err.Error())
 			}
 			fileSumSize += fileSize
 			if fileSize >= s.thresholdByte {
@@ -103,14 +108,14 @@ func (s *Scanner) writeThresholdPathInfo(content string) {
 }
 
 func (s *Scanner) RecordOverThresHoldFile(scanEntry *ScanEntry) {
-	humanSize := ConvertUnit(scanEntry.SizeBytes)
-	scanEntry.SizeHuman = humanSize
-	content := fmt.Sprintf("[%s]:%s,%s\n", scanEntry.Type, scanEntry.Path, humanSize)
-	fmt.Print(content)
-	s.writeThresholdPathInfo(content)
+	scanEntry.SizeHuman = ConvertUnit(scanEntry.SizeBytes)
 	if s.collect {
 		s.entries = append(s.entries, scanEntry)
+		return
 	}
+	content := fmt.Sprintf("[%s]:%s,%s\n", scanEntry.Type, scanEntry.Path, scanEntry.SizeHuman)
+	fmt.Print(content)
+	s.writeThresholdPathInfo(content)
 }
 
 func ConvertUnit(inputSize int64) string {

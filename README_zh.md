@@ -335,6 +335,8 @@ disk -m=clean -o=scan.txt -a=advice.json -l=zh
 ./bin/go-disk-tools -m=call -tool=disk_delete -allow-root=/path/to/ROOT -args='{"paths":["/path/to/ROOT/dir1/1.txt"],"dry_run":false}'
 ```
 
+`disk_scan` 只向标准输出写入一个 JSON 结果，扫描诊断信息写入标准错误。需要实时查看匹配条目时，请使用 `go-disk -m=scan`。
+
 `disk_delete` 对每条路径返回的状态包括：`deleted`、`would_delete`、`skipped_protected`、`skipped_outside_root`、`skipped_non_empty`、`not_found`、`error`。
 
 ## 本地调试与开发（VS Code 示例）
