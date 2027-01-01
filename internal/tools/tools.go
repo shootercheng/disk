@@ -1,11 +1,13 @@
 package tools
 
 import (
+	"context"
 	"encoding/json"
 	"fmt"
 	"os"
 	"path/filepath"
 	"strings"
+	"time"
 
 	"github.com/shootercheng/disk/v3/internal/advisor"
 	"github.com/shootercheng/disk/v3/internal/scan"
@@ -13,8 +15,10 @@ import (
 )
 
 const (
-	ToolDiskScan   = "disk_scan"
-	ToolDiskDelete = "disk_delete"
+	ToolDiskScan       = "disk_scan"
+	ToolDiskDelete     = "disk_delete"
+	defaultScanTimeout = 30 * time.Second
+	maxScanItems       = 1000
 )
 
 // ToolDef is the single canonical JSON Schema definition shared by
@@ -43,7 +47,7 @@ func Definitions() []ToolDef {
 	return []ToolDef{
 		{
 			Name:        ToolDiskScan,
-			Description: "Scan a directory recursively and return files/folders whose size is >= threshold_bytes.",
+			Description: "Scan a directory recursively and return up to 1000 files/folders whose size is >= threshold_bytes (default 1GB). Scan timeout: 30 seconds. The truncated flag indicates more matches.",
 			Parameters: map[string]any{
 				"type": "object",
 				"properties": map[string]any{
@@ -131,6 +135,7 @@ type scanResult struct {
 	TotalBytes     int64            `json:"total_bytes"`
 	TotalHuman     string           `json:"total_human"`
 	Count          int              `json:"count"`
+	Truncated      bool             `json:"truncated"`
 	Items          []scanItemResult `json:"items"`
 }
 
@@ -197,8 +202,18 @@ func deletePathError(path string, err error) deleteItemResult {
 
 // Execute runs the named tool with JSON-encoded arguments and returns a JSON-serializable result.
 func (e *Executor) Execute(name string, rawArgs json.RawMessage) (any, error) {
+	return e.ExecuteContext(context.Background(), name, rawArgs)
+}
+
+// ExecuteContext lets callers cancel a disk scan in addition to its default timeout.
+func (e *Executor) ExecuteContext(ctx context.Context, name string, rawArgs json.RawMessage) (any, error) {
 	switch name {
 	case ToolDiskScan:
+		ctx, cancel := context.WithTimeout(ctx, defaultScanTimeout)
+		defer cancel()
+		if err := ctx.Err(); err != nil {
+			return nil, err
+		}
 		var args scanArgs
 		if err := json.Unmarshal(rawArgs, &args); err != nil {
 			return nil, fmt.Errorf("invalid arguments for %s: %w", name, err)
@@ -224,9 +239,15 @@ func (e *Executor) Execute(name string, rawArgs json.RawMessage) (any, error) {
 			args.ThresholdBytes = constants.GB_CAP
 		}
 
-		entries, total := scan.ScanEntries(args.RootPath, args.ThresholdBytes)
+		entries, total, truncated, err := scan.ScanEntriesContext(ctx, args.RootPath, args.ThresholdBytes, maxScanItems)
+		if err != nil {
+			return nil, err
+		}
 		items := make([]scanItemResult, 0, len(entries))
 		for _, entry := range entries {
+			if err := ctx.Err(); err != nil {
+				return nil, err
+			}
 			items = append(items, scanItemResult{
 				Type:      entry.Type,
 				Path:      entry.Path,
@@ -235,12 +256,16 @@ func (e *Executor) Execute(name string, rawArgs json.RawMessage) (any, error) {
 				Protected: advisor.IsProtectedPath(entry.Path),
 			})
 		}
+		if err := ctx.Err(); err != nil {
+			return nil, err
+		}
 		return scanResult{
 			RootPath:       args.RootPath,
 			ThresholdBytes: args.ThresholdBytes,
 			TotalBytes:     total,
 			TotalHuman:     scan.ConvertUnit(total),
 			Count:          len(items),
+			Truncated:      truncated,
 			Items:          items,
 		}, nil
 

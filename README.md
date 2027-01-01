@@ -18,6 +18,9 @@ A lightweight, cross-platform Go command-line toolset (`disk` and `disk-tools`) 
 * **Progress tracking**: Successfully deleted (or already missing) entries are prefixed with `{deleted}` in the scan result file so cleanup can be resumed safely.
 * **Graceful interruption & EOF handling**: Handles `SIGINT` / `SIGTERM` during cleanup and AI advising; closes the stdin channel cleanly and saves deletion progress before exiting.
 * **OpenAI / MCP tool CLI (`disk-tools`)**: Separate binary exposing `disk_scan` and `disk_delete` JSON Schema definitions (`-m=info`) and executing tool calls (`-m=call`) with optional `-allow-root` sandboxing and `dry_run` defaulting to `true`.
+
+`disk_scan` defaults to a 1 GiB threshold and a 30-second cooperative timeout. It returns at most 1,000 matching items; `truncated` indicates additional matches, while total bytes still describe the complete scan. Cancellation returns an error (not a partial successful result); an in-progress filesystem call may take longer than the timeout.
+
 * **Multi-language output**: Supports English (`en`, default) and Chinese (`zh`) via embedded locale files (`-l`).
 * **Safe directory deletion**: Refuses to delete non-empty folders.
 
