@@ -1,8 +1,10 @@
 package tools
 
 import (
+	"context"
 	"encoding/json"
 	"errors"
+	"fmt"
 	"os"
 	"path/filepath"
 	"runtime"
@@ -179,4 +181,36 @@ func mustMarshal(t *testing.T, v any) []byte {
 		t.Fatalf("marshal failed: %v", err)
 	}
 	return b
+}
+
+func TestExecutorScanContextAndCap(t *testing.T) {
+	root := t.TempDir()
+	exec := tools.NewExecutor(root)
+	args := mustMarshal(t, map[string]any{"root_path": root, "threshold_bytes": 1})
+	ctx, cancel := context.WithCancel(context.Background())
+	cancel()
+	if result, err := exec.ExecuteContext(ctx, tools.ToolDiskScan, args); !errors.Is(err, context.Canceled) || result != nil {
+		t.Fatalf("cancelled result=%v err=%v", result, err)
+	}
+	for i := 0; i < 1000; i++ {
+		if err := os.WriteFile(filepath.Join(root, fmt.Sprintf("f%04d", i)), []byte{1}, 0600); err != nil {
+			t.Fatal(err)
+		}
+	}
+	result, err := exec.Execute(tools.ToolDiskScan, args)
+	if err != nil {
+		t.Fatal(err)
+	}
+	var got struct {
+		Count     int
+		Items     []json.RawMessage
+		Truncated bool
+		Total     int64 `json:"total_bytes"`
+	}
+	if err := json.Unmarshal(mustMarshal(t, result), &got); err != nil {
+		t.Fatal(err)
+	}
+	if got.Count != 1000 || len(got.Items) != 1000 || !got.Truncated || got.Total != 1000 {
+		t.Fatalf("count=%d items=%d truncated=%v total=%d", got.Count, len(got.Items), got.Truncated, got.Total)
+	}
 }

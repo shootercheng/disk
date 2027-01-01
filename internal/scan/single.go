@@ -1,6 +1,7 @@
 package scan
 
 import (
+	"context"
 	"fmt"
 	"os"
 	"strconv"
@@ -18,6 +19,9 @@ type Scanner struct {
 	collect       bool
 	entries       []*ScanEntry
 	sizeProvider  usage.SizeProvider
+	ctx           context.Context
+	maxEntries    int
+	truncated     bool
 }
 
 func NewScanner(thresholdByte int64, outPutFile *os.File, u usage.SizeProvider) *Scanner {
@@ -33,6 +37,9 @@ func NewScanner(thresholdByte int64, outPutFile *os.File, u usage.SizeProvider) 
 
 func (s *Scanner) ScanInputPath(path string) int64 {
 	size := s.ScanFileByPath(path)
+	if s.cancelled() {
+		return size
+	}
 	if size >= s.thresholdByte {
 		entry := &ScanEntry{
 			Type:      constants.FILE_DIR,
@@ -44,7 +51,12 @@ func (s *Scanner) ScanInputPath(path string) int64 {
 	return size
 }
 
+func (s *Scanner) cancelled() bool { return s.ctx != nil && s.ctx.Err() != nil }
+
 func (s *Scanner) ScanFileByPath(path string) int64 {
+	if s.cancelled() {
+		return 0
+	}
 	res, err := os.ReadDir(path)
 	if err != nil {
 		fmt.Printf(locales.GetMsg(constants.SCAN_READ_FOLDER_FAIL_KEY), path, err.Error())
@@ -53,12 +65,18 @@ func (s *Scanner) ScanFileByPath(path string) int64 {
 
 	var fileSumSize int64 = 0
 	for _, file := range res {
+		if s.cancelled() {
+			break
+		}
 		if file.Type()&os.ModeSymlink != 0 {
 			continue
 		}
 		if file.IsDir() {
 			currenDirPath := path + system.FileSeparator + file.Name()
 			dirSize := s.ScanFileByPath(currenDirPath)
+			if s.cancelled() {
+				break
+			}
 			if dirSize >= s.thresholdByte {
 				entry := &ScanEntry{
 					Type:      constants.FILE_DIR,
@@ -103,6 +121,10 @@ func (s *Scanner) writeThresholdPathInfo(content string) {
 }
 
 func (s *Scanner) RecordOverThresHoldFile(scanEntry *ScanEntry) {
+	if s.collect && s.maxEntries > 0 && len(s.entries) >= s.maxEntries {
+		s.truncated = true
+		return
+	}
 	humanSize := ConvertUnit(scanEntry.SizeBytes)
 	scanEntry.SizeHuman = humanSize
 	content := fmt.Sprintf("[%s]:%s,%s\n", scanEntry.Type, scanEntry.Path, humanSize)
@@ -151,4 +173,19 @@ func ScanEntries(rootPath string, thresholdByte int64) ([]*ScanEntry, int64) {
 	s.collect = true
 	total := s.ScanInputPath(rootPath)
 	return s.entries, total
+}
+
+// ScanEntriesContext collects up to maxEntries matching entries while still
+// computing the full total. Cancellation returns an error, never partial success.
+// A filesystem operation already in progress cannot be interrupted by the context.
+func ScanEntriesContext(ctx context.Context, rootPath string, thresholdByte int64, maxEntries int) ([]*ScanEntry, int64, bool, error) {
+	s := NewScanner(thresholdByte, nil, &usage.LogicalUsage{})
+	s.collect = true
+	s.ctx = ctx
+	s.maxEntries = maxEntries
+	total := s.ScanInputPath(rootPath)
+	if err := ctx.Err(); err != nil {
+		return nil, 0, false, err
+	}
+	return s.entries, total, s.truncated, nil
 }
